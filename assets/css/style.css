@@ -163,8 +163,12 @@ summary::after { content: ""; flex: none; width: 18px; height: 18px; background:
 .contact__tel { display: block; width: fit-content; margin: 1.6rem 0 .6rem -.04em; font-weight: 650; font-stretch: 100%; font-size: clamp(2.1rem, 4.3vw, 4.7rem); line-height: 1; letter-spacing: -.03em; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .contact__mail { display: inline-block; padding-block: .5rem; font-size: clamp(1.15rem, 1.9vw, 1.7rem); font-weight: 500; text-underline-offset: .25em; text-decoration-thickness: 2px; } .contact address { margin: 1.6rem 0 .5rem; }
 .contact__map { min-height: 380px; background: #22377f; } .contact__map iframe { display: block; width: 100%; height: 100%; min-height: 380px; border: 0; }
+.contact__go { margin-top: 1.2rem; } .contact .btn { background: #fff; border-color: #fff; color: var(--navy); } .contact .btn--line { background: transparent; color: #fff; }
+.reach { width: min(100% - 2rem, 27rem); padding: 2rem; border: 0; border-radius: 40px 0 0 0; background: #fff; color: var(--navy); } .reach::backdrop { background: rgba(5, 14, 51, .7); }
+.reach h2 { font-size: 1.6rem; padding-right: 2.5rem; } .reach__v { margin: .5rem 0 1.4rem; font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; } .reach > div { display: grid; gap: .6rem; }
+.reach__x { position: absolute; top: 1.2rem; right: 1.2rem; width: 44px; height: 44px; display: grid; place-items: center; } .reach__x svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .contact :focus-visible, .foot :focus-visible { outline-color: var(--ice); }
-@media (hover: hover) { .contact__tel:hover, .contact__mail:hover { color: var(--ice); } }
+@media (hover: hover) { .contact .btn:hover { background: var(--ice); border-color: var(--ice); color: var(--navy); } .contact__tel:hover, .contact__mail:hover { color: var(--ice); } }
 @media (max-width: 900px) { .contact__in { grid-template-columns: 1fr; } .contact__tel { font-size: clamp(1.8rem, 9.4vw, 4.2rem); } }
 .foot { background: var(--night); color: #fff; padding-block: clamp(3rem, 5vw, 5rem) 1.6rem; font-size: 1rem; }
 .foot__in { display: grid; grid-template-columns: 1.35fr repeat(4, 1fr); gap: 2.5rem clamp(1.5rem, 3vw, 3.5rem); } .foot__in > div { display: flex; flex-direction: column; align-items: flex-start; } .foot__brand img { height: clamp(34px, 3vw, 48px); width: auto; } .foot__brand p { margin: 1rem 0 .8rem; } .foot__brand a { font-weight: 600; font-size: 1.12em; }

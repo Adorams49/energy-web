@@ -14,6 +14,7 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).parent
 load = lambda n: json.loads((ROOT / "data" / n).read_text(encoding="utf-8"))
@@ -89,13 +90,30 @@ def nav(p, here=""):
 </header>"""
 
 
-def contact():
+def ask(topic):
+    """Mensaje empezado para el correo y WhatsApp. La persona lo completa y lo envía."""
+    return f"Hola, me gustaría solicitar información sobre {f'sus servicios de {topic}' if topic else 'sus servicios'}."
+
+
+def mail(topic=""):
+    body = ask(topic) + "\r\n\r\nLo que necesito: \r\nUbicación: \r\n\r\nMi nombre: \r\nMi teléfono: "
+    return esc(f"mailto:{SITE['email']}?subject={quote('Solicitud de información' + (f': {topic}' if topic else ''))}&body={quote(body)}")
+
+
+def whatsapp(topic=""):
+    """Sin número en data/site.json el botón no sale."""
+    n = re.sub(r"\D", "", SITE["whatsapp"])
+    return f'<a class="btn" href="https://wa.me/{n}?text={quote(ask(topic))}" target="_blank" rel="noopener">Escribir por WhatsApp</a>' if n else ""
+
+
+def contact(topic=""):
     return f"""<section class="contact" id="contacto">
   <div class="wrap contact__in">
     <div>
       <h2>Cuéntenos qué necesita.</h2>
       <a class="contact__tel" href="tel:{SITE['phone_intl']}">+504 {SITE['phone']}</a>
-      <a class="contact__mail" href="mailto:{SITE['email']}">{SITE['email']}</a>
+      <a class="contact__mail" href="{mail(topic)}">{SITE['email']}</a>
+      <div class="row contact__go">{whatsapp(topic)}<a class="btn" href="{mail(topic)}">Enviar un correo</a><a class="btn btn--line" href="tel:{SITE['phone_intl']}">Llamar</a></div>
       <address>{"<br>".join(esc(l) for l in SITE['address'])}</address>
       <a class="link" href="{esc(SITE['map'])}" target="_blank" rel="noopener">Abrir en Google Maps</a>
     </div>
@@ -104,13 +122,13 @@ def contact():
 </section>"""
 
 
-def footer(p):
+def footer(p, topic=""):
     h = f"{p}index.html" if p else ""
     cols = "".join(f'''<div><h2><a href="{p}servicios/{s["id"]}.html">{esc(s["name"])}</a></h2>{"".join(f'<a href="{p}servicios/{s["id"]}.html#{g["id"]}">{esc(g["name"])}</a>' for g in s["groups"])}</div>''' for s in SERVICES)
     social = "".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(n)}</a>' for n, u in SITE["social"].items())
     return f"""<footer class="foot"><div class="wrap">
   <div class="foot__in">
-    <div class="foot__brand"><img src="{p}assets/img/logo-white.svg" alt="Energy" width="134" height="24"><p>{esc(SITE['slogan'])}.</p><a href="tel:{SITE['phone_intl']}">+504 {SITE['phone']}</a><a href="mailto:{SITE['email']}">{SITE['email']}</a></div>
+    <div class="foot__brand"><img src="{p}assets/img/logo-white.svg" alt="Energy" width="134" height="24"><p>{esc(SITE['slogan'])}.</p><a href="tel:{SITE['phone_intl']}">+504 {SITE['phone']}</a><a href="{mail(topic)}">{SITE['email']}</a></div>
     {cols}
     <div><h2>Empresa</h2><a href="{h}#nosotros">Nosotros</a><a href="{h}#valores">Valores corporativos</a><a href="{h}#trabajo">Trabajo en campo</a><a href="{h}#contacto">Contacto</a>{social}</div>
   </div>
@@ -119,7 +137,7 @@ def footer(p):
 <script type="module" src="{p}assets/js/main.js?v={V}"></script>"""
 
 
-def page(p, cls, head_, main, here=""):
+def page(p, cls, head_, main, here="", topic=""):
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -130,7 +148,7 @@ def page(p, cls, head_, main, here=""):
 <main id="contenido">
 {glue(main)}
 </main>
-{footer(p)}
+{footer(p, topic)}
 </body>
 </html>
 """
@@ -185,10 +203,10 @@ def service(s):
     {img(p, s['photo'], s['alt'], '(max-width: 900px) 100vw, 50vw', lazy=False)}
   </div></section>{groups}
 <section class="others"><div class="wrap"><h2>También hacemos</h2><div>{others}</div></div></section>
-{contact()}"""
+{contact(s["name"].lower())}"""
     data = ld({"@context": "https://schema.org", "@type": "Service", "name": s["name"], "description": s["intro"], "url": f"{DOMAIN}/{path}",
                "areaServed": {"@type": "Country", "name": "Honduras"}, "provider": {"@type": "Organization", "name": SITE["name"], "url": f"{DOMAIN}/"}})
-    return page(p, "inner", head(p, f'{s["name"]} | Energy, Honduras', s["intro"], path, data), main, s["id"])
+    return page(p, "inner", head(p, f'{s["name"]} | Energy, Honduras', s["intro"], path, data), main, s["id"], s["name"].lower())
 
 
 def not_found():

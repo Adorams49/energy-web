@@ -26,7 +26,7 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 
 | Archivo | Qué contiene |
 |---|---|
-| `data/site.json` | Teléfono, correo, dirección, mapa, redes, fotos de campo, marcas, valores y metas. |
+| `data/site.json` | Teléfono, WhatsApp (con código de país; vacío, el botón no sale), correo, dirección, mapa, redes, fotos de campo, marcas, valores y metas. |
 | `data/services.json` | Los servicios de las tres especialidades. También alimenta el buscador. |
 | `src/home.html` | Textos de la página de inicio. |
 | `build.py` | Menú, pie, contacto y plantilla de las páginas de servicio. |

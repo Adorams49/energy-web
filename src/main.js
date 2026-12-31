@@ -13,6 +13,26 @@ if (nav) {
   matchMedia('(min-width: 1000px)').addEventListener('change', () => open(false));
 }
 
+/* ---------- llamar y escribir: en celular abre el marcador o el correo; en computadora, donde eso puede no hacer nada, da a elegir ---------- */
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const box = document.createElement('dialog'), enc = encodeURIComponent; box.className = 'reach'; box.setAttribute('aria-labelledby', 'reachT'); document.body.append(box);
+  box.addEventListener('close', () => root.classList.remove('lock'));
+  box.addEventListener('click', async e => {
+    const copy = e.target.closest('[data-copy]');
+    if (copy) { try { await navigator.clipboard.writeText(copy.dataset.copy); copy.textContent = 'Copiado'; } catch { getSelection().selectAllChildren($('.reach__v', box)); copy.textContent = 'Seleccionado: use Ctrl + C'; } }
+    else if (e.target === box || e.target.closest('a, .reach__x')) box.close();
+  });
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('a[href^="tel:"], a[href^="mailto:"]'); if (!a || box.contains(a)) return; e.preventDefault();
+    const u = new URL(a.href), isMail = u.protocol === 'mailto:', to = u.pathname, v = isMail ? to : to.replace(/^(\+504)(\d{4})(\d{4})$/, '$1 $2-$3'), s = enc(u.searchParams.get('subject') || ''), b = enc(u.searchParams.get('body') || '');
+    const go = (href, text, out) => `<a class="btn${out ? '' : ' btn--line'}" href="${href.replace(/&/g, '&amp;')}"${out ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+    box.innerHTML = `<button class="reach__x" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><h2 id="reachT">${isMail ? 'Enviar un correo' : 'Llamar a Energy'}</h2><p class="reach__v">${v}</p><div>${isMail
+      ? go(`https://mail.google.com/mail/?view=cm&fs=1&to=${enc(to)}&su=${s}&body=${b}`, 'Abrir en Gmail', true) + go(`https://outlook.live.com/mail/0/deeplink/compose?to=${enc(to)}&subject=${s}&body=${b}`, 'Abrir en Outlook', true) + go(a.href, 'Abrir en mi programa de correo')
+      : go(a.href, 'Llamar desde esta computadora')}<button class="btn btn--line" type="button" data-copy="${v}">${isMail ? 'Copiar el correo' : 'Copiar el número'}</button></div>`;
+    root.classList.add('lock'); box.showModal();
+  });
+}
+
 /* ---------- recorrido ---------- */
 const trip = $('.trip');
 if (trip) {
