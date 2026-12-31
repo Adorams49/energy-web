@@ -1,6 +1,6 @@
 # Energy: página web
 
-Sitio público de Energy S. de R. L., empresa hondureña de energía, telecomunicaciones y obra civil.
+Sitio público de Energy S. de R. L., empresa hondureña de energía, telecomunicaciones y obra civil: **[energyhn.com](https://energyhn.com)**
 
 Es un sitio estático (HTML, CSS y JavaScript) con una escena en 3D hecha con [three.js](https://threejs.org). No usa servidor ni base de datos.
 
@@ -43,11 +43,12 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 
 **No edites a mano** `index.html`, `404.html`, `servicios/`, `assets/js/`, `sitemap.xml`, `robots.txt` ni las redirecciones: los escribe `build.bat`. GitHub no compila `src/*.js`, así que después de cambiarlos hay que incluir `assets/js/` en el commit.
 
-## Conectar el dominio energyhn.com
+## Dónde está publicada
 
-1. En GitHub: **Settings → Pages → Custom domain**, escribir `energyhn.com` y guardar.
-2. En el DNS del dominio: cuatro registros `A` para `@` con `185.199.108.153`, `185.199.109.153`, `185.199.110.153` y `185.199.111.153`, y un `CNAME` para `www` hacia `adorams49.github.io`. Hay que quitar los registros `A` anteriores de `@` y `www`, y **no tocar los `MX`** si el dominio tiene correo.
-3. Cuando GitHub lo permita, activar **Enforce HTTPS**.
+- [GitHub Pages](https://pages.github.com) publica el sitio con el flujo [`deploy.yml`](.github/workflows/deploy.yml) en cada push a `main`.
+- El dominio está en GoDaddy y su DNS apunta a GitHub: cuatro registros `A` de `@` (`185.199.108.153`, `185.199.109.153`, `185.199.110.153` y `185.199.111.153`) y un `CNAME` de `www` hacia `adorams49.github.io`. Si se cambian, el sitio se cae y el certificado deja de renovarse.
+- GitHub emite y renueva el HTTPS automáticamente. `http://` y `www` llevan a `https://energyhn.com`.
+- El correo del dominio es de Google: **no tocar los registros `MX` ni `TXT`**.
 
 ## El 3D
 
