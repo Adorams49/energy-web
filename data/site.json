@@ -8,7 +8,7 @@
   "email": "energy_hn@yahoo.com",
   "address": ["Residencial Jardines del Valle, I Etapa", "3 Calle, 1-2 Avenida, Casa #18", "San Pedro Sula, Honduras"],
   "map": "https://www.google.com/maps?q=Residencial+Jardines+del+Valle,+San+Pedro+Sula,+Honduras&hl=es&z=16",
-  "social": { "Facebook": "https://www.facebook.com/energyhn", "X (Twitter)": "https://x.com/energyhn" },
+  "social": { "X (Twitter)": "https://x.com/energyhn" },
   "gallery": [
     ["torre-antenas", "Trabajo en altura sobre antenas", "Técnico con casco y arnés en lo alto de una torre con antenas, contra el cielo azul"],
     ["gabinetes-losa", "Anclaje de gabinetes sobre losa", "Técnico con casco amarillo y chaleco junto a dos gabinetes blancos"],
