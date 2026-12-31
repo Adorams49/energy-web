@@ -7,6 +7,7 @@ import { makeMaterials } from './materials.js';
 import { detail } from './pack.js';
 import { makeLand, makeStreet, path } from './land.js';
 import { makePeople } from './people.js';
+import { makeSparks, makeMotes } from './sparks.js';
 import { park, contact, makeDrive, makeTraffic } from './cars.js';
 
 /* técnico en el medidor: la izquierda se apoya en la caja; la derecha empuña el destornillador (el mango cruza la palma y la hoja sale por delante,
@@ -175,6 +176,14 @@ export async function buildWorld(assets, U, tier, rest) {
 
   C({ who: 'electricista', clip: 'senala', x: cx - 1.3, y: G + 1.42 + 6.45, z: cz + 1.1, ry: .5, t: 5 });
 
+  /* partículas: chispas del liniero en el poste, soldadura al pie de la torre en obra, polen junto al río y polvo en la luz del medidor */
+  const clock = { uT: U.t, uRes: U.wire.uRes }, few = tier.lite ? .6 : 1, bits = [
+    [2.35, 3.62, makeSparks(root, clock, { at: [px - .02, G + 11.02, -.12], dir: [-.1, .55, .5], n: Math.round(210 * few), speed: 5, spread: .95, life: 1.9, period: 2.3, burst: .7, chance: .8, floor: G + .1, width: .03, px: 1.4, power: 24, hot: '#ff7a1c', core: '#ffe9c4', flare: .8 })],
+    [4.3, 5.75, makeSparks(root, clock, { at: [cx - 3, G + 1.3, cz + 3.45], dir: [.45, .8, .75], n: Math.round(260 * few), speed: 5.4, spread: .75, life: 1.3, period: 1.9, burst: 1.3, chance: .88, floor: G + .32, width: .026, px: 1.3, power: 20, hot: '#ff7a1c', core: '#ffe9c4', flare: .75 })],
+    [1.3, 2.75, makeMotes(root, clock, { at: [149, 6.2, 22], size: [34, 9, 26], n: Math.round(80 * few), color: '#fff3cf', power: 1.5, r: .03, px: .9, drift: .9 })],
+    [3.4, 4.6, makeMotes(root, clock, { at: [484, 2.2, 15], size: [6, 3.2, 4], n: Math.round(54 * few), color: '#ffd9a0', power: 1.5, r: .007, px: .7, drift: .16 })]];
+  const sparks = (u, still) => { for (const [a, b, o] of bits) o.visible = !still && u > a && u < b; };
+
   const cars = (u, dt) => traffic(u, dt), wind = t => { hang.rotation.set(Math.sin(t * .62) * .012, Math.sin(t * .31) * .1, Math.sin(t * .5 + 1) * .012); };
-  return { root, P, read, crew, wind, zone, drive, cars, M, link: { from, to } };
+  return { root, P, sparks, read, crew, wind, zone, drive, cars, M, link: { from, to } };
 }

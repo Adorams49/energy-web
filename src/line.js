@@ -135,7 +135,7 @@ export async function startLine(canvas, still, progress) {
     const flash = still ? 1 : .3 + .7 * Math.pow(.5 + .5 * Math.sin(time * 2.1), 3); lens.forEach(m => { m.material.emissiveIntensity = (.15 + night * 14) * flash; });
     const link = smooth(5.1, 5.8, u) * (1 - smooth(6, 6.3, sky7)); beam.material.uniforms.uK.value = link; beam.visible = link > .01;
 
-    world.zone(u); world.drive.update(u, dt, still); world.cars(u, still ? 0 : dt); world.crew.update(still ? 0 : dt, cam); if (!still) world.wind(time);
+    world.zone(u); world.drive.update(u, dt, still); world.cars(u, still ? 0 : dt); world.sparks(u, still); world.crew.update(still ? 0 : dt, cam); if (!still) world.wind(time);
     const g = post.light, lamps = [...U.lamps.map(q => ({ q, c: [1, .72, .42], k: .017 * glow(q) })), { q: SITE, c: [1, .9, .74], k: .025 },  ...U.beacons.map((q, j) => ({ q, c: [1, .10, .05], k: (j === 1 ? .03 : .007) * flash }))].map(o => ({ ...o, e: o.q.distanceTo(focus) })).sort((x, y) => x.e - y.e);
     for (let j = 0; j < post.LAMPS; j++) { const o = lamps[j]; if (o && lit > .06) { g.uLamp.value[j].set(o.q.x, o.q.y, o.q.z, o.k * (o.c[0] === 1 && o.c[1] === .72 ? 1 : night) * (o.c[1] > .5 && o.k > .02 ? 1 - .85 * smooth(4.7, 5.4, u) : 1)); g.uLampC.value[j].set(...o.c); } else g.uLamp.value[j].w = 0; }
     g.uSunDir.value.copy(dir); g.uSunCol.value.copy(U.sunCol.value); g.uVol.value = n('vol'); g.uFar.value = Math.min(sun.shadow.camera.far * .95, 190); g.uT.value = still ? 0 : time; g.uAO.value = 1;
@@ -146,7 +146,7 @@ export async function startLine(canvas, still, progress) {
     post.render(scene, cam, sun); shadowed = true;
   }
   const tmpC = new THREE.Color(), tmpD = new THREE.Color(), tmpV = V();
-  const envs = [], bake = u => { tone(u); envs.push([u, sky.bake()]); }; bake(0); await rest(); bake(2.3); await rest(); mark('cielos'); await assets.early; mark('texturas'); await upload(renderer, assets.T, rest); mark('subidas');
+  const envs = [], bake = u => { tone(u); envs.push([u, sky.bake()]); }, bakeAt = u => { tone(u); const e = sky.bake(); if (sky7At !== null) tone(sky7At); return e; }; bake(0); await rest(); bake(2.3); await rest(); mark('cielos'); await assets.early; mark('texturas'); await upload(renderer, assets.T, rest); mark('subidas');
   /* materiales por grupos, para no trabar la página. El navegador los compila en paralelo */
   const done = new Set(), compile = async (list, pause = rest) => {
     scene.environment ||= envs[0][1]; const wait = []; let t0 = performance.now(); for (const o of list) { const key = o.material.uuid + !!o.isInstancedMesh + !!o.instanceColor + o.receiveShadow; if (done.has(key)) continue; done.add(key); renderer.setRenderTarget(post.target); wait.push(renderer.compileAsync(o, cam, scene)); renderer.setRenderTarget(null); if (performance.now() - t0 > 7) { await pause(); t0 = performance.now(); } }
@@ -166,5 +166,5 @@ export async function startLine(canvas, still, progress) {
   };
   /* si el equipo no alcanza, baja la resolución antes que la fluidez */
   let slow = 0, seen = 0; const pace = dt => { if (open <= N || seen < 150) { seen++; return; } if (dt > .036 && dt < .2) slow++; else slow = Math.max(0, slow - .5); if (slow < 50) return; slow = 0; if (dpr > .8) { dpr = Math.max(.75, dpr - .12); w = 0; } else if (!eco) { eco = true; cam.layers.disable(1); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } };
-  return { draw, pace, envs, read: world.read, tier, gpu, kind, prepare, finish, get open() { return open; }, SHOTS, renderer, scene, cam, U, world, DAY, info: () => renderer.info.render, size: () => [w, h, dpr, eco], setScale: v => { dpr = v; w = 0; eco = false; cam.layers.enable(1); } };
+  return { draw, pace, envs, bakeAt, late: assets.late, read: world.read, tier, gpu, kind, prepare, finish, get open() { return open; }, SHOTS, renderer, scene, cam, U, world, DAY, info: () => renderer.info.render, size: () => [w, h, dpr, eco], setScale: v => { dpr = v; w = 0; eco = false; cam.layers.enable(1); } };
 }

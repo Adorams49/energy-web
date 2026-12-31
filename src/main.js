@@ -70,8 +70,9 @@ if (trip) {
     const bar = $('#load'); for (const f of ['kit.bin', 'obreros.bin']) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = 'assets/3d/' + f; document.head.append(l); }      // lo más pesado empieza a bajar junto con el programa
     import('./line.js').then(async m => {
       const l = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v * .8)); await l.prepare(); bar?.style.setProperty('--v', 1); line = l;
-      pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, state: () => ({ p: p(), on, i, t, going }), jump: v => { i = Math.min(N, Math.floor(v)); t = v - i; going = t > 0; if (!going) t = 0; } }; await line.finish();
-      minis = window.__minis = await m.makeMinis(line, still, () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))).catch(e => { console.error(e); root.classList.add('no-minis'); return null; });      // la página después del recorrido
+      pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, state: () => ({ p: p(), on, i, t, going }), jump: v => { i = Math.min(N, Math.floor(v)); t = v - i; going = t > 0; if (!going) t = 0; } }; 
+      minis = window.__minis = m.makeMinis(line, still, () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))); minis.ready.catch(e => { console.error(e); minis = null; root.classList.add('no-minis'); });      // la página después del recorrido se prepara a la par
+      await line.finish();
     })
       .catch(e => { console.error(e); flat(); });
   }
@@ -108,11 +109,11 @@ if (q) {
   const run = () => {
     const words = plain(q.value).split(/\s+/).filter(Boolean), list = words.length ? data.filter(d => words.every(w => d.k.includes(w))) : few.map(i => data[i]).filter(Boolean), cap = all ? list.length : 9;
     chips.forEach(c => c.setAttribute('aria-pressed', plain(c.dataset.q) === plain(q.value.trim())));
-    found.innerHTML = !words.length ? 'Algunos de nuestros trabajos' : list.length ? `Sí. ${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}` : 'No aparece en la lista. Llámenos y le decimos si lo hacemos: ' + call + '.';
+    found.innerHTML = !words.length ? 'Algunos de nuestros trabajos' : list.length ? `Sí. ${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}` : 'No aparece en la lista. Llámanos y te decimos si lo hacemos: ' + call + '.';
     // con pocos resultados se completan con trabajos de la misma área
     const near = words.length && list.length && list.length < 8 ? data.filter(d => !list.includes(d) && list.some(l => l.u === d.u)).slice(0, 8 - list.length) : [];
     hits.innerHTML = [...list.slice(0, cap), ...near].map(d => `<li${near.includes(d) ? ' class="is-near"' : ''}><a class="glow" href="servicios/${d.u}"><strong>${mark(d.t, near.includes(d) ? [] : words)}</strong>${d.m.length ? `<span>${mark(d.m.join(', '), near.includes(d) ? [] : words)}</span>` : ''}<small>${esc(d.g)}</small></a></li>`).join('')
-      + (words.length && list.length && list.length < 9 ? `<li class="hits__call"><p>¿Necesita algo más específico?</p>${call}</li>` : '');
+      + (words.length && list.length && list.length < 9 ? `<li class="hits__call"><p>¿Necesitas algo más específico?</p>${call}</li>` : '');
     more.hidden = list.length <= cap;
   };
   q.addEventListener('input', () => { all = false; run(); }); more.addEventListener('click', () => { all = true; run(); });

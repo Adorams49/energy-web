@@ -110,7 +110,7 @@ def contact(topic=""):
     return f"""<section class="contact" id="contacto">
   <div class="wrap contact__in">
     <div>
-      <h2>Cuéntenos qué necesita.</h2>
+      <h2>Cuéntanos qué necesitas.</h2>
       <a class="contact__tel" href="tel:{SITE['phone_intl']}">+504 {SITE['phone']}</a>
       <a class="contact__mail" href="{mail(topic)}">{SITE['email']}</a>
       <div class="row contact__go">{whatsapp(topic)}<a class="btn" href="{mail(topic)}">Enviar un correo</a><a class="btn btn--line" href="tel:{SITE['phone_intl']}">Llamar</a></div>
