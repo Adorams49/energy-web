@@ -16,6 +16,11 @@ function shape(hand, fingers) {
   const curl = new THREE.Vector3(); fingers.forEach((f, i) => { let e = f; while (e.children[0]) e = e.children[0]; curl.add(at(e).sub(knuckle[i])); }); all.forEach((q, i) => q.quaternion.copy(base[i])); hand.updateWorldMatrix(true, true);
   const palm = curl.addScaledVector(finger, -curl.dot(finger)); palm.addScaledVector(side, -palm.dot(side)).normalize(); return { finger, palm, side, grip: finger.clone().multiplyScalar(.62).addScaledVector(side, .78).normalize(), hold: mid.clone().multiplyScalar(.95).addScaledVector(palm, .024).addScaledVector(side, -.004) };
 }
+/* cierra la mano con la forma exacta de un puño (`FIST`, en world.js) */
+function clench(hand, { fingers, thumb }) {
+  const chain = n => { const l = [hand.children.find(b => b.name.endsWith('Finger' + n))]; while (l.at(-1).children[0]) l.push(l.at(-1).children[0]); return l; };
+  fingers.forEach(([a, b, c, open], i) => { const [p, q, r] = chain(i + 1); p.rotateZ(a).rotateY(open); q.rotateZ(b); r.rotateZ(c); }); const [p, q, r] = chain(0), [x, y, z, b, c] = thumb; p.rotateX(x).rotateY(y).rotateZ(z); q.rotateZ(b); r.rotateZ(c);
+}
 function reach([up, low, hand], k, { goal, hold, pole, finger, grip, palm }) {
   HAND.setFromRotationMatrix(basis(M1, grip || finger, palm).multiply(basis(M2, grip ? k.grip : k.finger, k.palm).transpose())); GOAL.copy(goal || hold); if (hold) GOAL.sub(H.copy(k.hold).applyQuaternion(HAND));
   up.getWorldPosition(A); low.getWorldPosition(B); hand.getWorldPosition(H); const a = A.distanceTo(B), b = B.distanceTo(H); D.copy(GOAL).sub(A); const d = Math.min(D.length(), (a + b) * .995); D.normalize(); N.copy(pole).addScaledVector(D, -pole.dot(D)).normalize();
@@ -49,7 +54,7 @@ export function makePeople(gltf, root, props = {}) {
     const g = new THREE.Group(), body = clone(kind[who]); g.add(body); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s); parent.add(g); const mixer = new THREE.AnimationMixer(body), a = mixer.clipAction(clips[clip]); a.play(); mixer.setTime(t); a.timeScale = speed;
     body.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); if (dress) { wear(body, dress); body.traverse(q => { if (q.isMesh) q.userData.noMirror = true; }); } if (hat && props[hat]) body.getObjectByName('Bip01_Head')?.add(props[hat].make()); const o = { g, mixer, a, body, work, look, dress }; if (hold && props[hold]) { const p = props[hold]; body.getObjectByName(p.bone)?.add(p.make()); }
     if (walk) { o.path = new THREE.CatmullRomCurve3(walk.map(([p, q]) => new THREE.Vector3(p, y, q)), true, 'centripetal'); o.path.arcLengthDivisions = 400; o.len = o.path.getLength(); o.d = t * 1.2; }
-    if (work) o.arm = Object.fromEntries(['L', 'R'].map(k => [k, ['UpperArm', 'Forearm', 'Hand'].map(n => body.getObjectByName(`Bip01_${k}_${n}`))])), o.grip = ['L', 'R'].map(k => [k, body.getObjectByName(`Bip01_${k}_Hand`)?.children.flatMap(f => { const l = []; f.traverse(q => l.push(q)); return /Finger0/.test(f.name) ? [] : l; })]);
+    if (work) o.arm = Object.fromEntries(['L', 'R'].map(k => [k, ['UpperArm', 'Forearm', 'Hand'].map(n => body.getObjectByName(`Bip01_${k}_${n}`))])), o.grip = ['L', 'R'].map(k => [k, body.getObjectByName(`Bip01_${k}_Hand`)?.children.flatMap(f => { const l = []; f.traverse(q => l.push(q)); return l; })]);
     if (work) {                                                       // pose base de brazos y dedos: cada cuadro parte de aquí, nada se acumula
       o.base = [...o.arm.L, ...o.arm.R, ...o.grip.flatMap(q => q[1])].map(b => [b, b.quaternion.clone()]); o.spine = body.getObjectByName('Bip01_Spine1'); o.base.push([o.spine, o.spine.quaternion.clone()]); o.head = body.getObjectByName('Bip01_Head'); g.updateWorldMatrix(true, true); o.shape = Object.fromEntries(['L', 'R'].map(k => [k, shape(o.arm[k][2], [1, 2, 3, 4].map(n => body.getObjectByName(`Bip01_${k}_Finger${n}`)))])); o.ahead = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).applyQuaternion(o.head.getWorldQuaternion(new THREE.Quaternion()).invert());
     }
@@ -63,7 +68,7 @@ export function makePeople(gltf, root, props = {}) {
       o.path.getPointAt(o.d / o.len, P); o.g.position.x = P.x; o.g.position.z = P.z; o.g.rotation.y = Math.atan2(T0.x + T1.x, T0.z + T1.z);
     }
     if (!o.g.visible) continue; o.mixer.update(dt); if (o.work && far < 40) { o.g.updateWorldMatrix(true, true); for (const [b, q] of o.base) b.quaternion.copy(q); o.spine.rotateZ(Math.sin(clock * 1.5) * .012); o.spine.rotateX(Math.sin(clock * .6) * .014); o.head.updateWorldMatrix(true, true);
-      if (o.look) { o.head.getWorldPosition(A); swing(o.head, B.copy(o.ahead).applyQuaternion(o.head.getWorldQuaternion(W)), H.copy(o.look).sub(A).normalize()); } o.work(clock, (side, q) => { for (const [k, l] of o.grip) if (k === side) for (const f of l) f.rotateZ(q.curl); reach(o.arm[side], o.shape[side], q); }); }
+      if (o.look) { o.head.getWorldPosition(A); swing(o.head, B.copy(o.ahead).applyQuaternion(o.head.getWorldQuaternion(W)), H.copy(o.look).sub(A).normalize()); } o.work(clock, (side, q) => { if (q.fist) clench(o.arm[side][2], q.fist); else for (const [k, l] of o.grip) if (k === side) for (const f of l) if (!/Finger0/.test(f.name)) f.rotateZ(q.curl); reach(o.arm[side], q.fist ? { ...o.shape[side], ...q.fist } : o.shape[side], q); }); }
   } };
   return { add, update, list, stride: () => stride };
 }

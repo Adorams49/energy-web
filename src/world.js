@@ -11,14 +11,17 @@ import { makePeople } from './people.js';
 import { makeSparks, makePollen } from './sparks.js';
 import { park, contact, makeDrive, makeTraffic } from './cars.js';
 
+/* puño del técnico, ajustado a la malla de su mano para que palma, dedos y pulgar toquen el mango sin atravesarlo. En los ejes del hueso de la mano:
+   `hold` (metros), centro del mango; `grip`, hacia la hoja. Giros en radianes: dedos [base, medio, punta, apertura] y pulgar [x, y, z, medio, punta] */
+const FIST = { hold: V(.0854, .0318, 0), grip: V(.374, -.116, .92), fingers: [[.165, 1.07, .421, -.012], [.493, 1.094, .59, .002], [.668, .37, .559, .036], [.458, .405, .104, -.023]], thumb: [.586, -.112, .315, -.5, -.4] };
 /* técnico en el medidor: la izquierda se apoya en la caja; la derecha empuña el destornillador (el mango cruza la palma y la hoja sale por delante,
    entre el pulgar y el índice), gira y vuelve a tomar impulso. La punta no se despega del tornillo. */
 const METER = (mx, mz, tool) => {
   const screw = V(mx + .19, G + 1.285, mz + .369), dir = V(.46, .02, .88).normalize(), into = dir.clone().negate(), hold = V(0, 0, 0), up = V(0, 1, 0), S = q => q * q * (3 - 2 * q), palm = V(0, 0, 0), REACH = .222;
-  const left = { goal: V(mx + .262, G + 1.655, mz + .425), pole: V(.25, -1, .35), finger: V(-.62, .75, -.08), palm: V(-.08, -.12, -1), curl: .12 }, right = { hold, pole: V(.9, -1, .5), grip: into, palm, curl: .82 };
-  return { who: 'electricista', clip: 'mira', x: mx + .56, y: G + .1, z: mz + .80, ry: Math.PI + .66, t: .35, speed: 0, look: V(mx + .15, G + 1.34, mz + .3), work: (t, arm) => {
-    const q = t % 2.4 / 2.4, a = q < .62 ? S(q / .62) : q < .72 ? 1 : 1 - S((q - .72) / .28), tw = (a - .5) * .8, push = q > .72 ? .003 : 0;
-    hold.copy(screw).addScaledVector(dir, REACH + push); palm.set(-.84, -.18, .5).applyAxisAngle(into, tw); arm('L', left); arm('R', right);
+  const left = { goal: V(mx + .262, G + 1.655, mz + .425), pole: V(.25, -1, .35), finger: V(-.62, .75, -.08), palm: V(-.08, -.12, -1), curl: .12 }, right = { hold, pole: V(.9, -1, .5), grip: into, palm, fist: FIST };
+  return { who: 'electricista', clip: 'mira', x: mx + .63, y: G + .1, z: mz + .80, ry: Math.PI + .66, t: .35, speed: 0, look: V(mx + .15, G + 1.34, mz + .3), work: (t, arm) => {
+    const q = t % 2.4 / 2.4, a = q < .62 ? S(q / .62) : q < .72 ? 1 : 1 - S((q - .72) / .28), tw = (a - .5) * .8, push = q > .72 ? .003 * Math.sin((q - .72) / .28 * Math.PI) : 0;
+    hold.copy(screw).addScaledVector(dir, REACH + push); palm.set(-.38, .91, .18).applyAxisAngle(into, tw); arm('L', left); arm('R', right);
     tool.position.copy(screw).addScaledVector(dir, push); tool.quaternion.setFromUnitVectors(up, dir); tool.rotateY(-tw); } }; };
 
 /* `rest` deja respirar a la página entre etapas */
