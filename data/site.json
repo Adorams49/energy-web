@@ -1,0 +1,49 @@
+{
+  "domain": "https://energyhn.com",
+  "name": "Energy S. de R. L.",
+  "slogan": "Soluciones energéticas a su alcance",
+  "description": "Energía, telecomunicaciones y obra civil en Honduras: diseño, construcción, instalación y mantenimiento.",
+  "phone": "2564-9918",
+  "phone_intl": "+50425649918",
+  "email": "energy_hn@yahoo.com",
+  "address": ["Residencial Jardines del Valle, I Etapa", "3 Calle, 1-2 Avenida, Casa #18", "San Pedro Sula, Honduras"],
+  "map": "https://www.google.com/maps?q=Residencial+Jardines+del+Valle,+San+Pedro+Sula,+Honduras&hl=es&z=16",
+  "social": { "Facebook": "https://www.facebook.com/energyhn", "X (Twitter)": "https://x.com/energyhn" },
+  "gallery": [
+    ["torre-antenas", "Trabajo en altura sobre antenas", "Técnico con casco y arnés en lo alto de una torre con antenas, contra el cielo azul"],
+    ["gabinetes-losa", "Anclaje de gabinetes sobre losa", "Técnico con casco amarillo y chaleco junto a dos gabinetes blancos"],
+    ["poste-grua", "Instalación de postes con grúa", "Camión grúa con postes de concreto y una cuadrilla levantando uno"],
+    ["caja-torre", "Conexiones al pie de la torre", "Técnico de casco amarillo conectando cables en una caja, junto a una torre roja"],
+    ["tablero-dc", "Conexión de interruptores en gabinete", "Manos de un técnico conectando interruptores con cables rojos etiquetados"],
+    ["torre-noche", "Trabajo nocturno en el sistema radiante", "Tres técnicos trabajando de noche en los cables de una torre naranja"],
+    ["rack-fibra", "Equipo de transmisión con fibra óptica", "Interior de un gabinete con equipo de transmisión y cables de fibra"],
+    ["cuadrilla", "Preparación de equipo en sitio", "Dos técnicos con casco y chaleco preparando piezas en el suelo"],
+    ["liniero", "Trabajo sobre crucetas", "Liniero trabajando en las crucetas de un poste con aisladores"],
+    ["gabinetes-azotea", "Gabinetes en azotea", "Fila de gabinetes blancos y tubería metálica sobre una azotea"]
+  ],
+  "brands": ["Ericsson", "Huawei", "NEC", "Ceragon", "Nera", "Radwin", "Eltek", "Schneider", "Landis+Gyr", "General Electric", "Nexus"],
+  "values": [
+    ["Respeto", "Reconocemos, apreciamos y valoramos a las personas, el trabajo que desempeñan dentro y fuera de la organización y sus virtudes; al mismo tiempo, tenemos como prioridad los derechos de cada uno."],
+    ["Compromiso", "Direccionamos nuestros esfuerzos para que cada uno de los grupos de interés con los que nos relacionamos tenga un trato equitativo, basado en el respeto por la diversidad y las oportunidades de desarrollo."],
+    ["Confianza", "Trabajamos para que nuestros grupos de interés se sientan seguros de que la organización actúa para cumplir con su misión y visión, de una manera íntegra y responsable, en pro de los intereses colectivos."],
+    ["Excelencia", "Brindamos la mejor calidad en nuestros productos y servicios, de forma efectiva y eficiente, garantizando la satisfacción de nuestros clientes."],
+    ["Transparencia", "Consideramos primordial continuar siendo claros, honestos y respetuosos de los procesos y acuerdos establecidos, para generar un ambiente de confianza, seguridad y franqueza con todos nuestros grupos de interés."],
+    ["Integridad", "Somos una organización confiable, ejemplar y con credibilidad ante el sector y nuestros grupos de interés, que actúa con sentido de justicia conforme a sus principios."],
+    ["Dinamismo organizacional", "Somos una compañía que se adapta a los cambios internos y externos, mediante la innovación, para así conquistar nuevos mercados."],
+    ["Empoderamiento", "Buscamos fortalecer a los colaboradores, las comunidades donde operamos y los proveedores con los que tenemos relaciones, a través del desarrollo de capacidades y habilidades."],
+    ["Corresponsabilidad", "Creemos que es responsabilidad de todos velar por la protección de los derechos, fomentar el desarrollo al interior y exterior de la organización y crear valor compartido para todos nuestros grupos de interés."],
+    ["Probidad", "Cualidad que nos define como una organización íntegra y recta, que actúa bajo el principio de la buena fe."],
+    ["Valor compartido", "Asumimos nuestros compromisos con responsabilidad e integridad, considerándolos como una oportunidad para la innovación de procesos y producto."]
+  ],
+  "goals": [
+    "Administrar los recursos de manera eficiente.",
+    "Identificar atractivas oportunidades de mercado.",
+    "Desarrollar estrategias para capitalizar las oportunidades de mercado y reforzar las ventajas sostenibles ante la competencia.",
+    "Ejecutar eficazmente las estrategias planeadas.",
+    "Incrementar el valor económico de los negocios.",
+    "Detectar oportunidades de negocio, basadas en análisis de información estadística y estudios especiales.",
+    "Ser partícipes de las decisiones de negocio que toman nuestros clientes y acompañarlos en su crecimiento.",
+    "Implementar herramientas y procesos de gestión para enlazar las decisiones empresariales con las estrategias de negocio enfocadas en la creación de valor.",
+    "Combinar el conocimiento de nuestro capital humano con una fuerte especialización en consultoría y gestión de proyectos, que nos permite aportar un enfoque único e integrado."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "energy-web",
+  "private": true,
+  "type": "module",
+  "description": "Sitio público de Energy S. de R. L.",
+  "scripts": {
+    "build": "esbuild src/main.js src/line.js --bundle --splitting --minify --format=esm --target=es2022 --outdir=assets/js",
+    "watch": "esbuild src/main.js src/line.js --bundle --splitting --format=esm --target=es2022 --outdir=assets/js --watch"
+  },
+  "dependencies": { "three": "^0.187.0" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}

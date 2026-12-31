@@ -1,0 +1,194 @@
+[
+  {
+    "id": "telecomunicaciones",
+    "name": "Telecomunicaciones",
+    "short": "Microondas, radiobases, fibra óptica, cableado estructurado y energía DC.",
+    "title": "Telecomunicaciones: del enlace a la radiobase.",
+    "intro": "Instalación, comisionamiento y mantenimiento de equipos de telecomunicaciones: enlaces de microondas, radiobases, fibra óptica, cableado estructurado y sistemas de corriente directa.",
+    "photo": "torre-antenas",
+    "alt": "Técnico de Energy con casco y arnés trabajando en las antenas de una torre",
+    "groups": [
+      {
+        "id": "microondas",
+        "name": "Transmisión de datos por microondas",
+        "photo": "gabinetes-azotea",
+        "alt": "Gabinetes blancos de telecomunicaciones instalados en una azotea",
+        "items": [
+          { "t": "Instalación, comisionamiento y mantenimiento de enlaces de radio punto a punto Ericsson", "m": ["Mini-Link E", "Mini-Link TN"] },
+          { "t": "Instalación, comisionamiento y mantenimiento de enlaces de radio de banda libre punto a punto", "m": ["Radwin"] },
+          { "t": "Mantenimiento de enlaces de radio punto a punto Ceragon", "m": ["FibeAir 3200T"] },
+          { "t": "Mantenimiento de enlaces de radio punto a punto Nera", "m": ["InterLink"] },
+          { "t": "Instalación de equipo Tx/Rx Huawei", "m": ["RTN 310", "RTN 600", "RTN 900"] },
+          { "t": "Instalación de equipo Tx/Rx NEC", "m": ["iPasoLink 200", "iPasoLink 400", "iPasoLink 1000", "PasoLink Neo", "ODU IHG", "ODU NGH2", "Módulos IP"] },
+          { "t": "Instalación de equipo Tx/Rx Ericsson", "m": ["Mini-Link E", "Mini-Link TN", "RAU1", "RAU2"] },
+          { "t": "Instalación de equipo activo (PDH/SDH)" },
+          { "t": "Alineamiento de enlaces" },
+          { "t": "Swap de equipo y datos en ventanas de mantenimiento" },
+          { "t": "Pruebas de calidad (BER)" },
+          { "t": "Ampliación de capacidades de E1" },
+          { "t": "Reubicación de enlaces" },
+          { "t": "Atención de fallas en sistemas nxE1" },
+          { "t": "Atención de fallas en el sistema radiante" }
+        ]
+      },
+      {
+        "id": "radiobases",
+        "name": "Radiobases (BTS, Nodo B)",
+        "photo": "tablero-dc",
+        "alt": "Manos de un técnico conectando interruptores etiquetados dentro de un gabinete",
+        "items": [
+          { "t": "Instalación, comisionamiento y mantenimiento de radiobases", "m": ["APM 200", "APM 30H", "RBS 2106", "RBS 2106i", "RBS 2106 V3", "RBS 2111", "RBS 2206", "RBS 2207", "RBS 2308", "RBS 2309", "RBS 3106", "RBS 3518"] },
+          { "t": "Instalación de Nodo B WCDMA Huawei", "m": ["DBS3800"] },
+          { "t": "Instalación, comisionamiento y mantenimiento de sistemas radiantes (feeders y antenas)" },
+          { "t": "Certificación de sistemas radiantes (Sweep Test)" },
+          { "t": "Instalación de equipo 2G, 3G y LTE" },
+          { "t": "Diseño de estaciones radio base" },
+          { "t": "Inspección de obras" },
+          { "t": "Swap de equipos" }
+        ]
+      },
+      {
+        "id": "fibra-optica",
+        "name": "Fibra óptica",
+        "photo": "rack-fibra",
+        "alt": "Equipo de transmisión con conexiones de fibra óptica y cables ordenados",
+        "items": [
+          { "t": "Instalación de fibra óptica tipo ADSS y F8" },
+          { "t": "Fusionado de fibra óptica" },
+          { "t": "Reparación por cortes de fibra óptica" }
+        ]
+      },
+      {
+        "id": "cableado",
+        "name": "Cableado estructurado",
+        "photo": "patch-panel",
+        "alt": "Panel de conexión Cat 6 con cables azules",
+        "items": [
+          { "t": "Diseño de sistemas de cableado estructurado para edificios comerciales" },
+          { "t": "Instalación de sistemas estandarizados de telecomunicaciones" }
+        ]
+      },
+      {
+        "id": "energia-dc",
+        "name": "Energía de corriente directa (DC)",
+        "items": [
+          { "t": "Instalación y mantenimiento de rectificadores Eltek", "m": ["Flatpack", "Valere"] }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "energia",
+    "name": "Energía",
+    "short": "Subestaciones, líneas, medición y control de pérdidas en alta, media y baja tensión.",
+    "title": "Energía: de 138 kV al medidor.",
+    "intro": "Asesoría, diseño, construcción, instalación y mantenimiento eléctrico en alta y baja tensión, desde la subestación hasta el medidor y la factura.",
+    "photo": "tierra-pinza",
+    "alt": "Medición de puesta a tierra con pinza digital sobre un cable",
+    "groups": [
+      {
+        "id": "subestaciones",
+        "name": "Subestaciones de potencia",
+        "lead": "Diseño, construcción y mantenimiento.",
+        "photo": "subestacion",
+        "alt": "Transformador de potencia en una subestación eléctrica",
+        "items": [
+          { "t": "Diseño e instalación de estructuras de soporte" },
+          { "t": "Montaje de transformadores de potencia" },
+          { "t": "Instalación de interruptores de potencia" },
+          { "t": "Instalación y prueba de protecciones" },
+          { "t": "Instalación de redes de tierra" },
+          { "t": "Expansión de bahías", "m": ["13.8 kV", "34.5 kV", "69 kV", "138 kV"] },
+          { "t": "Instalación de equipos de medición, TC y TP tipo pedestal" },
+          { "t": "Instalación y programación de medidores", "m": ["Schneider ION 8650", "Landis+Gyr", "General Electric", "Nexus"] }
+        ]
+      },
+      {
+        "id": "lineas",
+        "name": "Líneas de transmisión y distribución",
+        "lead": "Diseño y construcción de líneas de transmisión y subtransmisión en 69 kV, 34.5 kV y 13.8 kV, según normas ENEE.",
+        "photo": "liniero",
+        "alt": "Liniero trabajando sobre las crucetas de un poste eléctrico",
+        "items": [
+          { "t": "Montaje de estructuras y construcción de circuitos de transmisión", "m": ["69 kV", "138 kV"] },
+          { "t": "Montaje de transformadores de distribución" },
+          { "t": "Montaje de restauradores e interruptores de distribución" },
+          { "t": "Montaje de cuchillas seccionadoras" },
+          { "t": "Instalación de circuitos secundarios de distribución" },
+          { "t": "Sistemas subterráneos de distribución en media tensión", "m": ["13.8 kV", "34.5 kV"] },
+          { "t": "Sistemas antifraude: secundarios con cable concéntrico o tríplex, cajas antifraude, blindaje y sellado de puntos descubiertos o de conexiones con mantas termocontráctiles" },
+          { "t": "Atención de emergencias o fallas en los circuitos y equipos descritos" }
+        ]
+      },
+      {
+        "id": "medicion",
+        "name": "Equipos de medición",
+        "lead": "Amplia experiencia en instalación y mantenimiento de medición en media tensión, para sistemas de distribución en 34.5 kV y 13.8 kV y para generadoras de energía.",
+        "items": [
+          { "t": "Equipos de medición con TC y TP por separado" },
+          { "t": "Cajas compactas de medición" },
+          { "t": "Medición en baja tensión", "m": ["120/240 V", "240/480 V"] },
+          { "t": "Medidores trifásicos clase 200 y clase 20, normales y de lectura remota" },
+          { "t": "Certificación de equipos de medición: pruebas de RTC y RTP, TTR, megóhmetro y pruebas de tierra" },
+          { "t": "Módems, módulos de comunicación y colectores para medición de lectura remota" },
+          { "t": "Programación de medidores electrónicos", "m": ["Landis+Gyr", "General Electric", "Nexus", "Schneider ION 8650 tipo A, B y C"] }
+        ]
+      },
+      {
+        "id": "comercializacion",
+        "name": "Comercialización y control de pérdidas",
+        "lead": "Atención y análisis de casos, con certificación en gestión y comercialización de energía PME por Schneider Electric.",
+        "items": [
+          { "t": "Aplicación del pliego tarifario vigente" },
+          { "t": "Análisis de perfiles de carga: voltajes, corrientes, factor de potencia y demanda máxima" },
+          { "t": "Cálculos de energía, demanda máxima y penalizaciones por bajo factor de potencia" },
+          { "t": "Análisis de errores de facturación" },
+          { "t": "Cálculo y análisis de energía consumida y no facturada por hurto" },
+          { "t": "Sistemas de medición de lectura remota AMR (AMI)" },
+          { "t": "Balances de energía para establecer pérdidas en los transformadores que alimentan circuitos secundarios" },
+          { "t": "Control de pérdidas: revisión y corrección de anomalías en medidores y equipos de medición, servicios directos y derivaciones, recambio de medidores dañados e instalación de acometidas y medidores" },
+          { "t": "Análisis y evaluación de pérdidas por subestación o sistema eléctrico, comparando la facturación mensual con la energía despachada y registrada en las subestaciones y las generadoras conectadas" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "obra-civil",
+    "name": "Obra civil",
+    "short": "Obra gris, accesos y montaje de torres para sitios de telefonía móvil.",
+    "title": "Obra civil: la base de cada torre.",
+    "intro": "Administración y construcción de proyectos civiles: diseñamos y construimos lo que sostiene a los equipos, desde el camino de acceso hasta la torre.",
+    "photo": "gabinetes-losa",
+    "alt": "Técnico con casco amarillo y chaleco anclando gabinetes sobre una losa de concreto",
+    "groups": [
+      {
+        "id": "obra-gris",
+        "name": "Obra gris",
+        "photo": "caja-torre",
+        "alt": "Técnico conectando cables en una caja al pie de una torre roja",
+        "items": [
+          { "t": "Diseño y construcción de obra gris para sitios de telefonía móvil" },
+          { "t": "Administración y construcción de proyectos civiles" }
+        ]
+      },
+      {
+        "id": "accesos",
+        "name": "Accesos",
+        "photo": "poste-grua",
+        "alt": "Camión grúa y cuadrilla instalando un poste de concreto",
+        "items": [
+          { "t": "Construcción de accesos a sitios de telefonía móvil" }
+        ]
+      },
+      {
+        "id": "torres",
+        "name": "Torres",
+        "photo": "torre-noche",
+        "alt": "Cuadrilla trabajando de noche al pie de una torre naranja",
+        "items": [
+          { "t": "Montaje de torres" }
+        ]
+      }
+    ]
+  }
+]

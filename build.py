@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""
+Energy: generador del sitio.
+
+Lee data/site.json (contacto, galería, valores), data/services.json (servicios) y src/home.html,
+y escribe index.html, servicios/*.html, 404.html, las redirecciones de las direcciones viejas,
+sitemap.xml y robots.txt.
+
+Uso:  python build.py      (o doble clic en build.bat, que además compila el JavaScript)
+"""
+import hashlib
+import html
+import json
+import re
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).parent
+load = lambda n: json.loads((ROOT / "data" / n).read_text(encoding="utf-8"))
+SITE, SERVICES = load("site.json"), load("services.json")
+DOMAIN, PAGES_BASE = SITE["domain"], "/energy-web/"      # PAGES_BASE: carpeta en github.io mientras no haya dominio
+esc = lambda s: html.escape(str(s), quote=True)
+glue = lambda t: re.sub(r"(\d) (kV|V)\b", "\\1\u00a0\\2", t)      # que "138 kV" nunca se parta en dos líneas
+ld = lambda d: '<script type="application/ld+json">' + json.dumps(d, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+
+
+def version():
+    """Cambia solo cuando cambian los estilos o el JavaScript: obliga al navegador a bajar lo nuevo."""
+    h = hashlib.sha1()
+    for f in ("assets/css/style.css", "assets/js/main.js", "assets/js/line.js"):
+        p = ROOT / f
+        if p.exists():
+            h.update(p.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()[:8]
+
+
+V = version()
+
+
+# ---------------------------------------------------------------- fragmentos
+def img(p, name, alt, sizes, lazy=True, cls=""):
+    from struct import unpack
+    b = (ROOT / f"assets/img/{name}.webp").read_bytes()[:30]      # tamaño real, leído del encabezado WebP (VP8)
+    w, h = (v & 0x3FFF for v in unpack("<HH", b[26:30]))
+    small = f"{p}assets/img/{name}-s.webp 800w, " if w > 800 else ""
+    return (f'<img src="{p}assets/img/{name}.webp" srcset="{small}{p}assets/img/{name}.webp {w}w" sizes="{sizes}" alt="{esc(alt)}" '
+            f'width="{w}" height="{h}"{" loading=lazy" if lazy else " fetchpriority=high"}{f" class={cls}" if cls else ""} decoding="async">')
+
+
+def head(p, title, desc, path, extra=""):
+    url = f"{DOMAIN}/{path}"
+    return f"""  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{esc(title)}</title>
+  <meta name="description" content="{esc(desc)}">
+  <meta name="theme-color" content="#0b1e66">
+  <link rel="canonical" href="{url}">
+  <meta property="og:site_name" content="{esc(SITE['name'])}">
+  <meta property="og:title" content="{esc(title)}">
+  <meta property="og:description" content="{esc(desc)}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_HN">
+  <meta property="og:url" content="{url}">
+  <meta property="og:image" content="{DOMAIN}/assets/img/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="{p}assets/img/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="{p}assets/img/favicon.png">
+  <link rel="apple-touch-icon" href="{p}assets/img/favicon.png">
+  <link rel="preload" href="{p}assets/fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="{p}assets/css/style.css?v={V}">
+  {extra}"""
+
+
+def nav(p, here=""):
+    h = f"{p}index.html" if p else ""
+    cur = lambda i: ' aria-current="page"' if i == here else ""
+    return f"""<a class="skip" href="#contenido">Saltar al contenido</a>
+<header class="nav" id="nav">
+  <a class="nav__logo" href="{h}#inicio" aria-label="Energy, inicio"><img class="nav__c" src="{p}assets/img/logo.svg" alt="" width="134" height="24"><img class="nav__w" src="{p}assets/img/logo-white.svg" alt="" width="134" height="24"></a>
+  <nav class="nav__links" id="links" aria-label="Principal">
+    {" ".join(f'<a href="{p}servicios/{s["id"]}.html"{cur(s["id"])}>{esc(s["name"])}</a>' for s in SERVICES)}
+    <a href="{h}#trabajo">Trabajos</a>
+    <a href="{h}#nosotros">Nosotros</a>
+    <a href="{h}#contacto">Contacto</a>
+  </nav>
+  <a class="btn nav__cta" href="tel:{SITE['phone_intl']}">{SITE['phone']}</a>
+  <button class="nav__burger" id="burger" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="links"><i></i><i></i></button>
+</header>"""
+
+
+def contact():
+    return f"""<section class="contact" id="contacto">
+  <div class="wrap contact__in">
+    <div>
+      <h2>Cuéntenos qué necesita.</h2>
+      <a class="contact__tel" href="tel:{SITE['phone_intl']}">{SITE['phone']}</a>
+      <a class="contact__mail" href="mailto:{SITE['email']}">{SITE['email']}</a>
+      <address>{"<br>".join(esc(l) for l in SITE['address'])}</address>
+      <a class="link" href="{esc(SITE['map'])}" target="_blank" rel="noopener">Abrir en Google Maps</a>
+    </div>
+    <div class="contact__map"><iframe title="Mapa de la ubicación de Energy en San Pedro Sula" src="{esc(SITE['map'])}&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+  </div>
+</section>"""
+
+
+def footer(p):
+    h = f"{p}index.html" if p else ""
+    return f"""<footer class="foot"><div class="wrap foot__in">
+  <img src="{p}assets/img/logo-white.svg" alt="Energy" width="134" height="24">
+  <nav aria-label="Pie de página">{"".join(f'<a href="{p}servicios/{s["id"]}.html">{esc(s["name"])}</a>' for s in SERVICES)}<a href="{h}#nosotros">Nosotros</a><a href="{h}#valores">Valores corporativos</a>{"".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(n)}</a>' for n, u in SITE["social"].items())}</nav>
+  <p>© {date.today().year} {esc(SITE['name'])} Todos los derechos reservados.</p>
+</div></footer>
+<script type="module" src="{p}assets/js/main.js?v={V}"></script>"""
+
+
+def page(p, cls, head_, main, here=""):
+    return f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+{head_}
+</head>
+<body class="{cls}">
+{nav(p, here)}
+<main id="contenido">
+{glue(main)}
+</main>
+{footer(p)}
+</body>
+</html>
+"""
+
+
+# ---------------------------------------------------------------- páginas
+def home():
+    areas = "\n".join(
+        f"""      <article class="area{' is-on' if i == 0 else ''}">{img('', s['photo'], s['alt'], '(max-width: 800px) 92vw, 760px')}
+        <div><h3><a href="servicios/{s['id']}.html">{esc(s['name'])}</a></h3><p>{esc(s['short'])}</p></div></article>""" for i, s in enumerate(SERVICES))
+    index = [[it["t"], it.get("m", []), g["name"], f'{s["id"]}.html#{g["id"]}'] for s in SERVICES for g in s["groups"] for it in g["items"]]
+    fill = {
+        "phone": SITE["phone"], "phone_intl": SITE["phone_intl"], "areas": areas,
+        "brands": "".join(f'<button type="button" data-q="{esc(b)}">{esc(b)}</button>' for b in SITE["brands"]),
+        "index": json.dumps(index, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"),
+        "gallery": "\n".join(f'    <figure>{img("", n, alt, "(max-width: 800px) 84vw, 640px")}<figcaption>{esc(c)}</figcaption></figure>' for n, c, alt in SITE["gallery"]),
+        "goals": "".join(f"<li>{esc(g)}</li>" for g in SITE["goals"]),
+        "values": "".join(f'<details name="valores"{" open" if i == 0 else ""}><summary>{esc(n)}</summary><p>{esc(t)}</p></details>' for i, (n, t) in enumerate(SITE["values"])),
+        "contact": contact(),
+    }
+    main = (ROOT / "src/home.html").read_text(encoding="utf-8")
+    for k, v in fill.items():
+        main = main.replace("{{" + k + "}}", v)
+    org = ld({"@context": "https://schema.org", "@type": "LocalBusiness", "name": SITE["name"], "url": f"{DOMAIN}/", "logo": f"{DOMAIN}/assets/img/favicon.png",
+              "image": f"{DOMAIN}/assets/img/og.jpg", "slogan": SITE["slogan"], "description": SITE["description"], "telephone": SITE["phone_intl"], "email": SITE["email"],
+              "address": {"@type": "PostalAddress", "streetAddress": ", ".join(SITE["address"][:2]), "addressLocality": "San Pedro Sula", "addressCountry": "HN"},
+              "areaServed": {"@type": "Country", "name": "Honduras"}, "sameAs": list(SITE["social"].values())})
+    return page("", "home", head("", "Energy | Energía, telecomunicaciones y obra civil en Honduras", SITE["description"], "", org), main)
+
+
+def service(s):
+    p, path = "../", f'servicios/{s["id"]}.html'
+    groups = ""
+    for g in s["groups"]:
+        items = "".join(f'<li>{esc(i["t"])}' + (f'<span class="tags">{"".join(f"<b>{esc(m)}</b>" for m in i["m"])}</span>' if i.get("m") else "") + "</li>" for i in g["items"])
+        photo = img(p, g["photo"], g["alt"], "(max-width: 900px) 92vw, 420px") if g.get("photo") else ""
+        lead = f'<p>{esc(g["lead"])}</p>' if g.get("lead") else ""
+        groups += f"""
+  <section class="grp" id="{g['id']}"><div class="wrap grp__in"><div class="grp__head"><h2>{esc(g['name'])}</h2>{lead}{photo}</div><ul>{items}</ul></div></section>"""
+    jump = "".join(f'<a href="#{g["id"]}">{esc(g["name"])}</a>' for g in s["groups"])
+    others = "".join(f'<a href="{o["id"]}.html"><strong>{esc(o["name"])}</strong><span>{esc(o["short"])}</span></a>' for o in SERVICES if o is not s)
+    main = f"""<section class="top"><div class="wrap top__in">
+    <div><h1>{esc(s['title'])}</h1><p>{esc(s['intro'])}</p><nav class="jump" aria-label="En esta página">{jump}</nav></div>
+    {img(p, s['photo'], s['alt'], '(max-width: 900px) 100vw, 50vw', lazy=False)}
+  </div></section>{groups}
+<section class="others"><div class="wrap"><h2>También hacemos</h2><div>{others}</div></div></section>
+{contact()}"""
+    data = ld({"@context": "https://schema.org", "@type": "Service", "name": s["name"], "description": s["intro"], "url": f"{DOMAIN}/{path}",
+               "areaServed": {"@type": "Country", "name": "Honduras"}, "provider": {"@type": "Organization", "name": SITE["name"], "url": f"{DOMAIN}/"}})
+    return page(p, "inner", head(p, f'{s["name"]} | Energy, Honduras', s["intro"], path, data), main, s["id"])
+
+
+def not_found():
+    """Se sirve desde cualquier dirección: calcula sola si está en github.io o en el dominio propio."""
+    return f"""<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Página no encontrada | Energy</title>
+<script>document.write('<base href="' + (location.hostname.endsWith('github.io') ? '{PAGES_BASE}' : '/') + '">')</script>
+<link rel="icon" href="assets/img/favicon.svg"><link rel="stylesheet" href="assets/css/style.css?v={V}"></head>
+<body class="lost"><main class="wrap"><img src="assets/img/logo-white.svg" alt="Energy" width="134" height="24"><h1>Aquí no llega la línea.</h1><p>Esta página no existe o cambió de dirección.</p><div class="row"><a class="btn" href="index.html">Ir al inicio</a><a class="btn btn--line" href="index.html#contacto">Contacto</a></div></main></body></html>
+"""
+
+
+OLD = {"Energia.html": "servicios/energia.html", "Telecomunicaciones.html": "servicios/telecomunicaciones.html", "Obracivil.html": "servicios/obra-civil.html",
+       "ValoresCo.html": "index.html#valores", "Contacto.html": "index.html#contacto"}
+
+
+def redirect(to):
+    return f'<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Energy</title><link rel="canonical" href="{DOMAIN}/{to.replace("index.html", "")}"><meta http-equiv="refresh" content="0; url={to}"></head><body><a href="{to}">Esta página cambió de dirección</a></body></html>\n'
+
+
+def write(path, content):
+    f = ROOT / path
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(content, encoding="utf-8", newline="\n")
+    print("  ", path)
+
+
+if __name__ == "__main__":
+    write("index.html", home())
+    for s in SERVICES:
+        write(f'servicios/{s["id"]}.html', service(s))
+    write("404.html", not_found())
+    for old, new in OLD.items():
+        write(old, redirect(new))
+    urls = [""] + [f'servicios/{s["id"]}.html' for s in SERVICES]
+    write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"  <url><loc>{DOMAIN}/{u}</loc></url>\n" for u in urls) + "</urlset>\n")
+    write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {DOMAIN}/sitemap.xml\n")
