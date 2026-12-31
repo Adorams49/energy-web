@@ -44,7 +44,7 @@ if (trip) {
       const r = trip.getBoundingClientRect(), seen = r.bottom > 0; nav.classList.toggle('is-over', r.bottom > innerHeight - 40); if (!seen || !line) return;
       ui(p); line.draw(p, ms / 1000, dt); if (!document.hidden) line.pace(dt); if (p > 3.4 && p < 4.6 && (tick += dt) > 1.5) { tick = 0; line.read(); }
     };
-    import('./line.js').then(async m => { line = m.startLine($('#gl'), still); await line.compile(); line.draw(p, 0, .016); pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { jump: v => { scrollTo(0, trip.offsetTop + (trip.offsetHeight - innerHeight) * v / N); p = v; } }; })
+    import('./line.js').then(async m => { line = m.startLine($('#gl'), still); await line.compile(); for (const v of [6, 4.5, p]) line.draw(v, 0, .016); pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { jump: v => { scrollTo(0, trip.offsetTop + (trip.offsetHeight - innerHeight) * v / N); p = v; } }; })
       .catch(e => { console.error(e); flat(); });
   }
   if (root.classList.contains('no-gl')) nav.classList.remove('is-over');
