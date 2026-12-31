@@ -33,16 +33,17 @@ export function height(x, z) {
 const UP = V(0, 1, 0);
 export const along = (a, b, rx, rz) => { const d = b.clone().sub(a), l = d.length() || 1e-4; return new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(UP, d.divideScalar(l)), V(rx, l, rz ?? rx)); };
 export const at = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), V(s, s, s));
-const angleGeo = () => { const t = .13, a = new THREE.BoxGeometry(1, 1, t).translate(0, 0, -.5 + t / 2), b = new THREE.BoxGeometry(t, 1, 1).translate(-.5 + t / 2, 0, 0); return mergeGeometries([a, b]); };
-const discGeo = () => new THREE.LatheGeometry([[0, 0], [.05, 0], [.055, .05], [.09, .055], [.128, .085], [.13, .1], [.09, .115], [.045, .12], [.04, .16], [0, .16]].map(([r, y]) => new THREE.Vector2(r, y)), 18);
+const angleGeo = () => { const t = .13, a = new THREE.BoxGeometry(1, 1, t).translate(0, 0, -.5 + t / 2), b = new THREE.BoxGeometry(t, 1, 1).translate(-.5 + t / 2, 0, 0); for (const g of [a, b]) g.setIndex([...g.index.array].filter((_, i) => i < 12 || i >= 24)); return mergeGeometries([a, b]); };      // sin tapas: no se ven
+const discGeo = lite => new THREE.LatheGeometry((lite ? [[.05, 0], [.09, .055], [.13, .095], [.045, .12], [.04, .16]] : [[0, 0], [.05, 0], [.055, .05], [.09, .055], [.128, .085], [.13, .1], [.09, .115], [.045, .12], [.04, .16], [0, .16]]).map(([r, y]) => new THREE.Vector2(r, y)), lite ? 10 : 16);
 
 export class Steel {
-  constructor(mats) {
+  constructor(mats, lite) {
     const M = mats, uv = g => g;
-    this.B = { angle: [uv(angleGeo()), M.acero], round: [new THREE.CylinderGeometry(1, 1, 1, 12), M.acero], plate: [new THREE.BoxGeometry(1, 1, 1), M.acero], disc: [discGeo(), M.aislador], block: [new THREE.BoxGeometry(1, 1, 1), M.concreto] };
-    this.L = {}; for (const k in this.B) this.L[k] = [[], []];
+    this.B = { angle: [uv(angleGeo()), M.acero], round: [new THREE.CylinderGeometry(1, 1, 1, lite ? 8 : 12, 1, lite), M.acero], plate: [new THREE.BoxGeometry(1, 1, 1), M.acero], disc: [discGeo(lite), M.aislador], block: [new THREE.BoxGeometry(1, 1, 1), M.concreto] };
+    this.L = {};
   }
-  put(k, m, c = '#ffffff') { this.L[k][0].push(m); this.L[k][1].push(c); }
+  /** cada tramo de 70 m es un grupo aparte, para dibujar solo los que se ven */
+  put(k, m, c = '#ffffff') { const l = ((this.L[k] ||= {})[Math.floor(m.elements[12] / 70)] ||= [[], []]); l[0].push(m); l[1].push(c); }
   bar(a, b, w, c) { this.put('angle', along(a, b, w), c); }
   rod(a, b, r, c) { this.put('round', along(a, b, r), c); }
   box(x, y, z, w, h, d, c, k = 'plate') { this.put(k, new THREE.Matrix4().compose(V(x, y + h / 2, z), new THREE.Quaternion(), V(w, h, d)), c); }
@@ -63,7 +64,7 @@ export class Steel {
   string(a, b) { const n = Math.max(2, Math.round(a.distanceTo(b) / .15)), d = b.clone().sub(a), q = new THREE.Quaternion().setFromUnitVectors(UP, a.clone().sub(b).normalize()); for (let i = 0; i < n; i++) this.put('disc', new THREE.Matrix4().compose(a.clone().addScaledVector(d, (i + 1) / n), q, V(1, 1, 1))); }
   build(parent) {
     const c = new THREE.Color();
-    for (const k in this.B) { const [ms, cs] = this.L[k]; if (!ms.length) continue; const [g, mat] = this.B[k], mesh = new THREE.InstancedMesh(g, mat, ms.length); ms.forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.set(cs[i])); }); mesh.castShadow = true; mesh.receiveShadow = k === 'block'; mesh.frustumCulled = false; parent.add(mesh); }
+    for (const k in this.L) for (const [ms, cs] of Object.values(this.L[k])) { const [g, mat] = this.B[k], mesh = new THREE.InstancedMesh(g, mat, ms.length); ms.forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.set(cs[i])); }); mesh.castShadow = true; mesh.receiveShadow = k === 'block'; mesh.computeBoundingSphere(); parent.add(mesh); }
   }
 }
 

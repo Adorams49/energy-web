@@ -11,11 +11,11 @@ export function dirtAt(x, z) {                                           // dón
 }
 export const path = t => { const x = lerp(604, TOWER.x + 1, t), z = lerp(6, TOWER.z + 10, Math.pow(t, 1.4)) + Math.sin(t * 6.3) * 6; return V(x, 0, z); };
 
-export function makeLand(T, U, tier) {
+export async function makeLand(T, U, tier, rest) {
   const root = new THREE.Group();
   /* ---------- relieve ---------- */
   { const x0 = -360, x1 = 1040, z0 = -600, z1 = 180, st = tier.low ? 7.5 : tier.lite ? 6 : 4, nx = Math.round((x1 - x0) / st), nz = Math.round((z1 - z0) / st), g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), p = g.attributes.position, s = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, height(x, z)); s[i * 3] = dirtAt(x, z); s[i * 3 + 1] = Math.max(1 - smooth(-1, 3, Math.max(Math.abs(x + 1) - 34, Math.abs(z + 1.5) - 23.5)), 1 - smooth(-1, 3, Math.max(Math.abs(x - 327) - 15.5, Math.abs(z - 4) - 15.5)), 1 - smooth(9, 12, Math.max(Math.abs(x - TOWER.x), Math.abs(z - TOWER.z)))); s[i * 3 + 2] = smooth(70, 190, -z) ; }
+    for (let i = 0; i < p.count; i++) { if (i % 9000 === 8999) await rest(); const x = p.getX(i), z = p.getZ(i); p.setY(i, height(x, z)); s[i * 3] = dirtAt(x, z); s[i * 3 + 1] = Math.max(1 - smooth(-1, 3, Math.max(Math.abs(x + 1) - 34, Math.abs(z + 1.5) - 23.5)), 1 - smooth(-1, 3, Math.max(Math.abs(x - 327) - 15.5, Math.abs(z - 4) - 15.5)), 1 - smooth(9, 12, Math.max(Math.abs(x - TOWER.x), Math.abs(z - TOWER.z)))); s[i * 3 + 2] = smooth(70, 190, -z) ; }
     g.setAttribute('aS', new THREE.BufferAttribute(s, 3)); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = q => {
@@ -31,7 +31,10 @@ export function makeLand(T, U, tier) {
           vec3 a = ${tier.lite ? 'vec3( 0., 0., 1. )' : 'texture2D( gN, p * .34 ).rgb * 2. - 1.'}, b = texture2D( tNn, p * .29 ).rgb * 2. - 1., e = texture2D( rN, p * .42 ).rgb * 2. - 1.; gBump = mix( mix( a, b, d ), e, r ) * ( 1. - far * .7 ); gRough = mix( .95, .86, r ); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <normal_fragment_maps>', 'normal = normalize( normal + ( viewMatrix * vec4( gBump.x, 0., -gBump.y, 0. ) ).xyz * .95 );');
     };
-    const t = new THREE.Mesh(g, m); t.receiveShadow = true; t.castShadow = !tier.lite; t.userData.noMirror = true; root.add(t); }
+    // el mismo relieve en tramos: comparten vértices y se descartan los que quedan fuera de cámara
+    const I = g.index.array, W = Math.ceil(nx / 7); for (let c = 0; c < nx; c += W) { const e = Math.min(nx, c + W), ix = new Uint32Array((e - c) * nz * 6); let o = 0; for (let k = 0; k < nz; k++) { const q = (k * nx + c) * 6; ix.set(I.subarray ? I.subarray(q, q + (e - c) * 6) : I.slice(q, q + (e - c) * 6), o); o += (e - c) * 6; }
+      const h = new THREE.BufferGeometry(); for (const a in g.attributes) h.setAttribute(a, g.attributes[a]); h.setIndex(new THREE.BufferAttribute(ix, 1)); const a = x0 + c * st, b = x0 + e * st; h.boundingSphere = new THREE.Sphere(V((a + b) / 2, 60, (z0 + z1) / 2), Math.hypot((b - a) / 2, 110, (z1 - z0) / 2));
+      const t = new THREE.Mesh(h, m); t.receiveShadow = true; t.castShadow = !tier.lite; t.userData.noMirror = true; root.add(t); } }
   /* ---------- río con reflejo plano ---------- */
   { const g = new THREE.PlaneGeometry(130, 380, 1, 1).rotateX(-Math.PI / 2).translate(150, WATER, -10), m = new THREE.MeshStandardMaterial({ color: '#0d1c18', roughness: .06, metalness: 0 });
     m.onBeforeCompile = q => { Object.assign(q.uniforms, U.mirror, { tN: { value: T.ruido }, uT: U.t }); q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
@@ -71,17 +74,17 @@ export function makeLand(T, U, tier) {
     root.add(mesh); return mesh;
   };
   /* zacate: matas de hojas curvas de verdad, sin láminas */
-  const blades = items => {
+  const blades = (items, [cx, cz, cr]) => { if (!items.length) return;
     const pos = [], hgt = [], idx = [], r = random(3), n = items.length; for (let b = 0; b < 9; b++) { const a = r() * 6.28, d = r() * .16, x = Math.cos(a) * d, z = Math.sin(a) * d, l = .55 + r() * .45, bend = .1 + r() * .34, w = .010 + r() * .007, ca = Math.cos(a + r()), sa = Math.sin(a + r()), k = pos.length / 3; [[0, 1], [.5, .8], [1, 0]].forEach(([t, q]) => { const y = l * t * (1 - .18 * t), o = bend * t * t; for (const s of q ? [-1, 1] : [0]) { pos.push(x + ca * o - sa * w * s * q, y, z + sa * o + ca * w * s * q); hgt.push(t); } }); idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4); }
     const g = new THREE.InstancedBufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(hgt, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const P = new Float32Array(n * 4), Q = new Float32Array(n * 3); items.forEach(([x, y, z, s, a, t, h], i) => { P.set([x, y, z, s * .36], i * 4); Q.set([a, t, h], i * 3); }); g.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('aR', new THREE.InstancedBufferAttribute(Q, 3)); g.instanceCount = n;
     const m = new THREE.MeshStandardMaterial({ roughness: .75, side: THREE.DoubleSide, envMapIntensity: .8 }); m.onBeforeCompile = s => { Object.assign(s.uniforms, { uT: U.t, uSunW: U.sunDir, uSunC: U.sunCol });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aP; attribute vec3 aR; attribute float aH; uniform float uT; varying vec3 vC; varying float vH;').replace('#include <begin_vertex>', `float c = cos( aR.x ), sn = sin( aR.x ); vec3 q = position; q.xz = mat2( c, sn, -sn, c ) * q.xz; float w = sin( uT * 1.7 + aP.x * .45 + aP.z * .6 ) * .6 + sin( uT * 3.3 + aP.x * 1.7 ) * .3; q.x += w * .10 * aH * aH; vec3 transformed = aP.xyz + q * aP.w * vec3( 1.15, 1., 1.15 ); vH = aH; vC = mix( vec3( .055, .105, .018 ), vec3( .16, .23, .045 ), aH ) * aR.y; vC = mix( vC, vC * vec3( 1.7, 1.2, .8 ), aR.z * .7 );`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying float vH; uniform vec3 uSunW, uSunC;').replace('#include <map_fragment>', 'diffuseColor.rgb = vC;').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( ( viewMatrix * vec4( .0, 1., .0, 0. ) ).xyz ); vec3 nonPerturbedNormal = normal;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse += diffuseColor.rgb * uSunC * .10 * vH; reflectedLight.indirectDiffuse *= .45 + .55 * vH;'); };
-    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.layers.set(1); root.add(mesh);
+    g.boundingSphere = new THREE.Sphere(V(cx, height(cx, cz), cz), cr + 6); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.layers.set(1); root.add(mesh); U.grass.push({ mesh, x: cx, z: cz, r: cr });
   };
   const R = random(9), jac = [], arb = [], bush = [], tuft = [], palm = [], K = tier.plants;
   const busy = (x, z) => (padDist(x, z, 0) < 5) || (x > 306 && x < 618 && z > -92 && z < 44) || (Math.abs(z + 5) < 21 && x > 20 && x < 330) || Math.hypot(x - TOWER.x, z - TOWER.z) < 22 || Math.hypot(x - FAR.x, z - FAR.z) < 14 || Math.abs(x - river(z)) < 13 || (x > 600 && x < 680 && z > -26 && z < 20) || (z > 17 && x > -80 && x < 330);
-  for (let i = 0; i < 15000 * K; i++) {                                   // bosque del cerro: más denso hacia arriba
+  for (let i = 0; i < 15000 * K; i++) { if (i % 5000 === 4999) await rest();                                   // bosque del cerro: más denso hacia arriba
     const x = lerp(-340, 1020, R()), z = lerp(-560, -34, Math.pow(R(), .72)), dens = fbm(x / 52, z / 52), far = smooth(-60, -180, z); if (busy(x, z) || dens < lerp(.55, .24, far)) continue;
     const h = height(x, z), s = lerp(.34, .62, R()) * (1 + .15 * far); (R() > .34 ? jac : arb).push([x, h - .3, z, s, R() * 6.28, .75 + R() * .55, R() * .5 * (1 - far * .4)]);
   }
@@ -91,13 +94,13 @@ export function makeLand(T, U, tier) {
   [[-48, -20], [-52, 8], [-43, -34], [44, -36], [48, 27], [378, -20], [391, -34], [334, -28], [318, -44], [352, -52], [606, -44], [616, 14], [139, -46], [168, -40], [132, 22], [171, 14], [163, -62]].forEach(([x, z]) => palm.push([x, height(x, z) - .1, z, lerp(.8, 1, R()), R() * 6.28, 1, .1]));
   [[405, -31, .5], [431, -30.500, .42], [470, -31, .5], [509, -31, .45], [548, -30, .5], [418, -7.800, .27], [457.5, -7.500, .3], [496, -7.500, .26], [533, -7.600, .3], [372, -12, .55], [386, -46, .6], [345, -40, .62], [360, -70, .6], [399, 24, .5], [446, 25, .46], [523, 27, .52], [556, -52, .6], [560, -78, .6], [622, -12, .4]].forEach(([x, z, s]) => jac.push([x, height(x, z) - .2, z, s, R() * 6.28, .9 + R() * .4, R() * .35]));
   const focus = [[100, 24, 42], [128, 2, 30], [352, 8, 34], [486, 14, 26], [574, 2, 34], [-40, 32, 40], [30, 30, 30], [650, -16, 26]];
-  for (let i = 0; i < tier.grass; i++) {                                  // zacate alto solo donde pasa la cámara
+  for (let i = 0; i < tier.grass; i++) { if (i % 6000 === 5999) await rest();                                  // zacate alto solo donde pasa la cámara
     const [cx, cz, r] = focus[i % focus.length], a = R() * 6.28, d = r * Math.sqrt(R()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (padDist(x, z, 0) < 1 || (x > 306 && z > .8 && z < 12.700) || Math.abs(x - river(z)) < 9 || (x > 398 && x < 566 && z < .8) || (Math.abs(x - 484) < 2.2 && Math.abs(z - 13.8) < 1.5) || (x > 312 && x < 343 && z > -4 && z < 20) || dirtAt(x, z) > .42 || fbm(x / 6, z / 6) < .4) continue;
-    tuft.push([x, height(x, z) - .03, z, lerp(1.2, 2.7, R() * R()), R() * 6.28, .75 + R() * .6, R() * .8]);
+    (tuft[i % focus.length] ||= []).push([x, height(x, z) - .03, z, lerp(1.2, 2.7, R() * R()), R() * 6.28, .75 + R() * .6, R() * .8]);
   }
   for (let i = 0; i < 1500 * K; i++) { const x = lerp(-120, 700, R()), z = lerp(-70, 50, R()); if (busy(x, z) && !(Math.abs(z + 5) < 21 && Math.abs(x - river(z)) > 8 && x > 40 && x < 300 && R() > .55)) continue; if (dirtAt(x, z) > .5 || fbm(x / 18 + 3, z / 18) < .5) continue; bush.push([x, height(x, z) - .05, z, lerp(.5, 1.25, R()), R() * 6.28, .8 + R() * .5, R() * .5]); }
   const near = t => t[2] > -96 && !(t[0] > 300 && t[2] < -84), front = (a, b) => b[2] - a[2]; jac.sort(front); arb.sort(front);     // de cerca a lejos: lo tapado casi no cuesta
-  for (const [key, size, list, tint] of [['jacaranda', 24.83, jac, [1.22, 1.5, .95]], ['arbol', 4.68, arb, [1.05, 1.3, .9]]]) { plant(key, size, 4, list.filter(near), { sway: .004, tint, cheap: tier.lite }); plant(key, size, 4, list.filter(t => !near(t)), { sway: .004, tint, cheap: true, shadow: false }); } plant('palma', 13.38, 4, palm, { sway: .012, tint: [1.2, 1.25, 1] }); plant('arbusto', 2.2, 4, bush, { sway: .02, tint: [1.5, 1.6, 1.1], shadow: !tier.lite }); blades(tuft);
+  for (const [key, size, list, tint] of [['jacaranda', 24.83, jac, [1.22, 1.5, .95]], ['arbol', 4.68, arb, [1.05, 1.3, .9]]]) { plant(key, size, 4, list.filter(near), { sway: .004, tint, cheap: tier.lite }); plant(key, size, 4, list.filter(t => !near(t)), { sway: .004, tint, cheap: true, shadow: false }); } plant('palma', 13.38, 4, palm, { sway: .012, tint: [1.2, 1.25, 1] }); plant('arbusto', 2.2, 4, bush, { sway: .02, tint: [1.5, 1.6, 1.1], shadow: !tier.lite }); focus.forEach((f, i) => blades(tuft[i] || [], f));
   return root;
 }
 

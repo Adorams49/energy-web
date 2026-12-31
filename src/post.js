@@ -65,5 +65,6 @@ export function makePost(renderer, tier) {
     for (let i = N - 2; i >= 0; i--) { const s = i === N - 2 ? down[N - 1] : up[i + 1]; us.u.t.value = s.texture; us.u.tB.value = down[i].texture; us.u.uPx.value.set(1 / s.width, 1 / s.height); go(us, up[i]); }
     go(out, null);
   };
-  return { size, render, light: light.u, mix: mix.u, out: out.u, LAMPS, target: scene };
+  const compile = () => [light, soft, mix, dn, us, out].map(p => { renderer.setRenderTarget(p === out ? null : half); const w = renderer.compileAsync(p.s, cam); renderer.setRenderTarget(null); return w; });
+  return { size, render, compile, light: light.u, mix: mix.u, out: out.u, LAMPS, target: scene };
 }

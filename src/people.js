@@ -11,9 +11,9 @@ export function makePeople(gltf, root, props = {}) {
     body.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); if (hold && props[hold]) { const b = body.getObjectByName('Bip01_L_Hand'); if (b) { const p = props[hold]; b.add(p.make()); } }
     const o = { g, mixer, walk, d: walk ? t * 1.2 : 0, len: 0, body }; if (walk) { o.seg = walk.map((p, i) => { const q = walk[(i + 1) % walk.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); o.len += l; return l; }); } list.push(o); return o;
   };
-  const tmp = new THREE.Vector3();
-  const update = (dt, cam) => { for (const o of list) {
-    o.g.getWorldPosition(tmp); const far = tmp.distanceTo(cam.position); o.g.visible = far < 260; if (far > 170) continue; o.mixer.update(dt);
+  const tmp = new THREE.Sphere(new THREE.Vector3(), 5), fr = new THREE.Frustum(), pv = new THREE.Matrix4();      // 5 m: deja entrar la sombra de quien está justo fuera
+  const update = (dt, cam) => { fr.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const o of list) {
+    o.g.getWorldPosition(tmp.center); const far = tmp.center.distanceTo(cam.position); o.g.visible = far < 200 && fr.intersectsSphere(tmp); if (!o.g.visible) continue; o.mixer.update(dt);
     if (o.walk) { o.d = (o.d + dt * 1.28) % o.len; let d = o.d, i = 0; while (d > o.seg[i]) d -= o.seg[i++]; const p = o.walk[i], q = o.walk[(i + 1) % o.walk.length], k = d / o.seg[i]; o.g.position.x = p[0] + (q[0] - p[0]) * k; o.g.position.z = p[1] + (q[1] - p[1]) * k; const want = Math.atan2(q[0] - p[0], q[1] - p[1]); let e = want - o.g.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); o.g.rotation.y += e * Math.min(1, dt * 5); }
   } };
   return { add, update, list };

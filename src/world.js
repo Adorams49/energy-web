@@ -2,18 +2,25 @@
    Una unidad es un metro. La línea avanza hacia +x. */
 import * as THREE from 'three';
 import { V, G, clamp, lerp, height, random, at, along, Steel, makeWires, TOWER, FAR } from './kit.js';
-import { makeMaterials, parts } from './materials.js';
+import { makeMaterials } from './materials.js';
+import { detail } from './pack.js';
 import { makeLand, makeStreet, path } from './land.js';
 import { makePeople } from './people.js';
 
-export function buildWorld({ T, kit, men }, U, tier) {
-  const root = new THREE.Group(), M = makeMaterials(T, U), P = parts(kit), S = new Steel(M), W = makeWires(U.wire), R = random(7), PI = Math.PI, H = PI / 2;
-  root.add(makeLand(T, U, tier), makeStreet(T, U, M));
+/* `rest` deja respirar a la página entre etapas */
+export async function buildWorld({ T, kit, men }, U, tier, rest) {
+  const root = new THREE.Group(), M = makeMaterials(T, U), P = kit, S = new Steel(M, tier.lite), W = makeWires(U.wire), R = random(7), PI = Math.PI, H = PI / 2;
+  await rest(); root.add(await makeLand(T, U, tier, rest), makeStreet(T, U, M)); await rest();
 
   /* modelos: todas las copias de un mismo modelo se dibujan juntas */
   const bags = {}; let area = 'sub'; const put = (name, x, y, z, ry = 0, s = 1, tint) => { ((bags[area] ||= {})[name] ||= []).push([at(x, y, z, ry, s), tint]); };
   const thin = new Set(['negro', 'cromo', 'plastico', 'cartel', 'cobre', 'luz', 'rojo', 'ventana', 'parabrisas', 'aviso', 'placa', 'caratula']), big = /^(casa|edificio|cerca|caseta)/;
-  const flush = (parent, bag, shadow = true, plain = false) => { const c = new THREE.Color(); for (const name in bag) { const L = bag[name]; if (!P[name]) { console.warn('falta', name); continue; } for (const q of P[name]) { if ((plain || tier.low && big.test(name)) && ['negro', 'cromo', 'plastico', 'acero'].includes(q.material)) continue; const mesh = new THREE.InstancedMesh(q.geometry, name === 'murete' && q.material === 'logo' ? M.logoB : M[q.material] || M.acero, L.length), glass = ['cristal', 'logo', 'malla'].includes(q.material); L.forEach(([m, t], i) => { mesh.setMatrixAt(i, m.clone().multiply(q.matrix)); if (q.material === 'repello') mesh.setColorAt(i, c.set(t || '#e9e4d8')); }); mesh.castShadow = shadow && !glass && !(thin.has(q.material) && (tier.lite || big.test(name))); mesh.receiveShadow = true; mesh.computeBoundingSphere(); mesh.userData.noMirror = tier.lite && thin.has(q.material) && !['ventana', 'luz'].includes(q.material); mesh.name = name; parent.add(mesh); } delete bag[name]; } };
+  const flush = (parent, bag, shadow = true, plain = false) => { const c = new THREE.Color(); for (const name in bag) { if (!P[name]) { console.warn('falta', name); continue; }
+    // por tramos: así se descarta lo que no se ve y lo lejano usa menos detalle
+    const cells = {}; for (const it of bag[name]) (cells[Math.floor(it[0].elements[12] / 55)] ||= []).push(it);
+    for (const L of Object.values(cells)) { const made = []; for (const q of P[name]) { if ((plain || tier.low && big.test(name)) && ['negro', 'cromo', 'plastico', 'acero'].includes(q.material)) continue; const mesh = new THREE.InstancedMesh(q.geometry, name === 'murete' && q.material === 'logo' ? M.logoB : M[q.material] || M.acero, L.length), glass = ['cristal', 'logo', 'malla'].includes(q.material); L.forEach(([m, t], i) => { mesh.setMatrixAt(i, m.clone().multiply(q.matrix)); if (q.material === 'repello') mesh.setColorAt(i, c.set(t || '#e9e4d8')); }); mesh.castShadow = shadow && !glass && !(thin.has(q.material) && (tier.lite || big.test(name))); mesh.receiveShadow = true; mesh.computeBoundingSphere(); mesh.userData.noMirror = tier.lite && thin.has(q.material) && !['ventana', 'luz'].includes(q.material); mesh.name = name; parent.add(mesh); made.push([mesh, q.levels]); }
+      if (parent.isWorld) { let r = 0; const s = new THREE.Sphere(), mid = new THREE.Vector3(); for (const q of P[name]) { q.geometry.boundingSphere || q.geometry.computeBoundingSphere(); s.copy(q.geometry.boundingSphere).applyMatrix4(q.matrix); r = Math.max(r, s.center.length() + s.radius); mid.y = Math.max(mid.y, s.center.y); } r = Math.max(1, r - mid.y); detail(made, L.map(([m]) => mid.clone().applyMatrix4(m)), r * L[0][0].getMaxScaleOnAxis(), P[name].errors, U.view); } }
+    delete bag[name]; } };
 
   /* ---------- subestación de 138 kV: dos bahías ---------- */
   const PH = [-3, 0, 3], BAY = [-9, 7], g0 = G + .02, ends = [], w = (a, b, s = .35, n = 10) => W.add(a, b, s, .017, n);
@@ -79,8 +86,8 @@ export function buildWorld({ T, kit, men }, U, tier) {
 
   /* ---------- medidor ---------- */
   const mx = 484, mz = 13.9; put('murete', mx, G, mz); put('medidor_cara', mx, G, mz); put('medidor_vidrio', mx, G, mz); { const c = V(mx - .72, G + 5.42, mz + .5); W.add(tops[5][3], c, .9, .014, 20); }
-  const face = document.createElement('canvas'); face.width = face.height = 1024; const tex = new THREE.CanvasTexture(face); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; M.caratula = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: .05, roughness: .5, color: '#a9aeb6' }); U.face = M.caratula;
-  const x = face.getContext('2d'); let kwh = 48213.4, tick = 0;
+  const face = document.createElement('canvas'); face.width = face.height = tier.lite ? 512 : 1024; const tex = new THREE.CanvasTexture(face); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; M.caratula = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: .05, roughness: .5, color: '#a9aeb6' }); U.face = M.caratula;
+  const x = face.getContext('2d'); x.scale(face.width / 1024, face.width / 1024); let kwh = 48213.4, tick = 0;
   const read = () => {
     kwh += .1; tick++; const F = (w, s) => x.font = `${w} ${s}px Saira, sans-serif`; x.fillStyle = '#e9edf2'; x.fillRect(0, 0, 1024, 1024); x.strokeStyle = '#c3cad3'; x.lineWidth = 6; x.beginPath(); x.arc(512, 512, 488, 0, 7); x.stroke(); x.textAlign = 'center'; x.fillStyle = '#0b1e66'; F(700, 74); x.fillText('ENERGY', 512, 180); F(500, 28); x.fillText('MEDIDOR ELECTRÓNICO MULTIFUNCIÓN', 512, 222);
     x.fillStyle = '#23282f'; x.beginPath(); x.roundRect(206, 258, 612, 282, 22); x.fill(); const lcd = x.createLinearGradient(0, 280, 0, 520); lcd.addColorStop(0, '#b9c8a4'); lcd.addColorStop(1, '#a5b58f'); x.fillStyle = lcd; x.beginPath(); x.roundRect(232, 282, 560, 234, 10); x.fill();
@@ -90,7 +97,7 @@ export function buildWorld({ T, kit, men }, U, tier) {
   };
   read(); document.fonts?.load('600 40px Saira').then(read).catch(() => {});
 
-  area = 'tel';
+  await rest(); area = 'tel';
   /* ---------- obra civil ---------- */
   const cx = 586, cz = -20, band = (h, k = 6) => y => Math.floor(y / h * k) % 2 ? '#f1f2f2' : '#c43d16'; put('cimiento', cx, G, cz); put('armado', 571, G, -28); put('materiales', 597, G, -3.5, .4); put('reflector', 578.5, G, -11.5, 2.35); put('reflector', 597.5, G, -28, -.9); put('materiales', 604, G, -24, 1.9);
   S.lattice(V(cx, G + 1.42, cz), [[0, 3], [3.2, 2.75], [6.4, 2.5]], .2, .1, y => y < 3.2 ? '#c43d16' : '#f1f2f2');
@@ -110,11 +117,12 @@ export function buildWorld({ T, kit, men }, U, tier) {
   S.lattice(V(FAR.x, farY - .3, FAR.z), [[0, 2], [5, 1.7], [10, 1.4], [15, 1.1], [20, .85], [25, .7], [28, .6]], .2, .1, band(28, 4)); const back = Math.atan2(-flat.x, -flat.z), to = V(FAR.x + Math.sin(back) * 2, farTop.y, FAR.z + Math.cos(back) * 2); put('parabola', FAR.x + Math.sin(back) * 1.1, farTop.y, FAR.z + Math.cos(back) * 1.1, back, 1.8);
   for (let i = 0; i < 4; i++) put('gabinete', TT.x - 6.2 + i * 1.35, TT.y + .22, TT.z + 5.6, 0, 1.25); put('planta', TT.x + 5.8, TT.y + .22, TT.z - 5.8, .0); put('bastidor', TT.x - 4.2, TT.y + .22, TT.z + 3.9, 0); S.rod(V(TT.x, ty + Ht, TT.z), V(TT.x, ty + Ht + 3.4, TT.z), .025); U.beacons.push(V(TT.x + .55, ty + Ht + .35, TT.z + .55), V(farTop.x, farTop.y + 2.6, farTop.z), V(TT.x - face0(23) - .1, ty + 23, TT.z + face0(23) + .1)); S.rod(V(TT.x + .55, ty + Ht, TT.z + .55), V(TT.x + .55, ty + Ht + .25, TT.z + .55), .04);
 
-  const zones = {}; for (const k in bags) { zones[k] = new THREE.Group(); root.add(zones[k]); flush(zones[k], bags[k], true, k === 'pue2'); } S.build(root); W.build(root);
+  const zones = {}; for (const k in bags) { zones[k] = new THREE.Group(); zones[k].isWorld = true; root.add(zones[k]); await rest(); flush(zones[k], bags[k], true, k === 'pue2'); } await rest(); S.build(root); W.build(root);
   // cada zona solo se dibuja en los tramos donde se puede ver
   const zone = u => { zones.sub.visible = u < 2.3; zones.pue.visible = u > 1.95; if (zones.pue2) zones.pue2.visible = u > 1.95; zones.tel.visible = u > 2.4; };
 
   /* ---------- personas ---------- */
+  await rest();
   const crew = makePeople(men, root, { tablilla: { make: () => { const g = new THREE.Group(); P.tablilla.forEach(q => { const m = new THREE.Mesh(q.geometry, M[q.material]); m.applyMatrix4(q.matrix); g.add(m); }); g.scale.setScalar(100); g.rotation.set(...U.board.r); g.position.set(...U.board.p); g.traverse(o => o.castShadow = true); return g; } } }), C = crew.add, bucket = V(px - 1.7, 0, 4.95);
   C({ who: 'ingeniera', clip: 'revisa', x: -7.2, y: g0, z: 13.4, ry: -1.9, hold: 'tablilla', t: 2 }); C({ who: 'obrero', clip: 'senala', x: -8.7, y: g0, z: 12.7, ry: 1, t: 4 }); C({ who: 'electricista', clip: 'trabaja', x: 6.1, y: g0, z: 7, ry: H, t: 1 }); C({ who: 'obrero', clip: 'camina', x: 0, y: g0, z: 16, walk: [[-20, 16], [18, 16], [19, 17.5], [-20, 17.5]], t: 4 }); C({ who: 'electricista', clip: 'camina', x: 0, y: g0, z: -1, walk: [[14, -.6], [-6, -.6], [-6, -1.6], [14, -1.6]], t: 1 });
   { const h = (a, b) => height(a, b); C({ who: 'obrero', clip: 'habla', x: 128.6, y: h(128.6, 3), z: 3, ry: -1.1, t: 3 }); C({ who: 'electricista', clip: 'escucha', x: 127.2, y: h(127.2, 3.6), z: 3.6, ry: 1.9, t: 7 }); C({ who: 'ingeniera', clip: 'mira', x: 125.5, y: h(125.5, 1.5), z: 1.5, ry: .6, t: 1 }); }

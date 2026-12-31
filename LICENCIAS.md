@@ -1,6 +1,6 @@
 # Licencias de terceros
 
-## Microsoft Rocketbox (obreros y animaciones en `assets/3d/obreros.glb`)
+## Microsoft Rocketbox (obreros y animaciones en `assets/3d/obreros.bin`)
 
 ```
 MIT License

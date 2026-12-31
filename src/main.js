@@ -46,7 +46,7 @@ if (trip) {
     };
     const bar = $('#load');
     import('./line.js').then(async m => {
-      line = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v)); await line.compile(); for (const v of [6, 5.6, 5.3, 5, 4.6, 4.4, 4, 3.7, 3.4, 3, 2.6, 2, 1.5, 1, 0, p, p]) { line.draw(v, 0, .016); await new Promise(r => setTimeout(r)); }
+      line = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v)); await line.prepare(); for (const v of [6, 5.6, 5.3, 5, 4.6, 4.4, 4, 3.7, 3.4, 3, 2.6, 2, 1.5, 1, 0, p, p]) { line.draw(v, 0, .016); await new Promise(r => setTimeout(r)); } line.free();
       pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, jump: v => { scrollTo(0, trip.offsetTop + (trip.offsetHeight - innerHeight) * v / N); p = v; } };
     })
       .catch(e => { console.error(e); flat(); });

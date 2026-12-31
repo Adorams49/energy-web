@@ -2,18 +2,24 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { openKit, pull } from './pack.js';
 
 const DIR = new URL('../3d/', import.meta.url).href;
-export async function loadAll(renderer, progress = () => {}) {
-  const tl = new THREE.TextureLoader(), gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), an = Math.min(8, renderer.capabilities.getMaxAnisotropy()), T = {}; let n = 0, total = 0;
+export async function loadAll(renderer, tier, progress = () => {}) {
+  // las imágenes se decodifican fuera del hilo principal para no trabar la página mientras carga
+  const il = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' }), gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), an = Math.min(tier.lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), set = tier.lite ? 'm/' : 'tex/', T = {}; let n = 0, total = 0;
   const step = p => { total++; return p.then(v => { progress(++n / total); return v; }); };
-  const tex = (key, file, srgb, wrap = true) => step(tl.loadAsync(DIR + file + '.webp').then(t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; T[key] = t; }));
-  const jobs = []; for (const k of ['zacate', 'monte', 'tierra', 'grava', 'asfalto', 'concreto', 'repello', 'zinc', 'teja', 'bloque', 'madera', 'acera']) for (const s of ['d', 'n', 'a']) if (!(s === 'a' && ['zacate', 'monte', 'tierra', 'grava'].includes(k))) jobs.push(tex(k + '_' + s, `tex/${k}_${s}`, s === 'd'));
-  for (const k of ['pintura_a', 'pintura_n', 'acero_a', 'ruido']) jobs.push(tex(k, 'tex/' + k, false)); jobs.push(tex('acero_d', 'tex/acero_d', true));
-  for (const k of ['jacaranda', 'arbol', 'palma', 'arbusto', 'zacate']) jobs.push(tex('p_' + k, k, true, false), tex('p_' + k + '_n', k + '_n', false, false));
-  let kit, men; jobs.push(step(gl.loadAsync(DIR + 'kit.glb').then(g => kit = g)), step(gl.loadAsync(DIR + 'obreros.glb').then(g => men = g)));
+  const tex = (key, srgb, wrap = true) => step(il.loadAsync(DIR + set + key + '.webp').then(b => { const t = new THREE.Texture(b); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; t.needsUpdate = true; T[key] = t; }));
+  const jobs = []; for (const k of ['zacate', 'monte', 'tierra', 'grava', 'asfalto', 'concreto', 'repello', 'zinc', 'teja', 'bloque', 'madera', 'acera']) for (const s of ['d', 'n', 'a']) if (!(s === 'a' && ['zacate', 'monte', 'tierra', 'grava'].includes(k)) && !(s === 'n' && k === 'monte')) jobs.push(tex(k + '_' + s, s === 'd'));
+  for (const k of ['pintura_a', 'pintura_n', 'acero_a', 'ruido']) jobs.push(tex(k, false)); jobs.push(tex('acero_d', true));
+  for (const k of ['jacaranda', 'arbol', 'palma', 'arbusto']) jobs.push(tex('p_' + k, true, false), tex('p_' + k + '_n', false, false));
+  let kit, men; jobs.push(step(openKit(DIR + 'kit.bin').then(k => kit = k)), step(pull(DIR + 'obreros.bin').then(b => gl.parseAsync(b.buffer, '')).then(g => men = g)));
   await Promise.all(jobs); return { T, kit, men };
 }
+
+/** sube las texturas a la tarjeta de a poco y luego suelta la copia en memoria */
+export async function upload(renderer, T, rest) { let t0 = performance.now(); for (const k in T) { renderer.initTexture(T[k]); if (performance.now() - t0 > 9) { await rest(); t0 = performance.now(); } } }
+export const release = T => { for (const k in T) T[k].source.data.close?.(); };
 
 export function makeMaterials(T, U) {
   const rep = (t, m) => { const q = t.clone(); q.repeat.set(1 / m, 1 / m); return q; }, M = {};
@@ -53,11 +59,4 @@ export function makeMaterials(T, U) {
         totalEmissiveRadiance += mix( room * 1.5, warm * fold * lamp * .95, cur ) * on * 1.05; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .42, .4, .36 ) * fold, cur * .30 ); }`);
   };
   return M;
-}
-
-/** separa los modelos del GLB por nombre: { nombre: [{ geometry, matrix, material }] } */
-export function parts(gltf) {
-  const P = {}; gltf.scene.updateMatrixWorld(true);
-  gltf.scene.children.forEach(n => { P[n.name] = []; n.traverse(o => { if (!o.isMesh) return; const g = o.geometry; if (o.material.name === 'ventana' && g.attributes.color) g.setAttribute('aWin', g.attributes.color); g.deleteAttribute('color'); P[n.name].push({ geometry: g, matrix: n.matrixWorld.clone().multiply(o === n ? new THREE.Matrix4() : n.matrixWorld.clone().invert().multiply(o.matrixWorld)), material: o.material.name }); }); });
-  return P;
 }

@@ -7,6 +7,15 @@
     "build": "esbuild src/main.js src/line.js --bundle --splitting --minify --format=esm --target=es2022 --outdir=assets/js",
     "watch": "esbuild src/main.js src/line.js --bundle --splitting --format=esm --target=es2022 --outdir=assets/js --watch"
   },
-  "dependencies": { "three": "^0.187.0" },
-  "devDependencies": { "esbuild": "^0.28.2" }
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6"
+  }
 }
