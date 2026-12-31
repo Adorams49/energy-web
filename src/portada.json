@@ -1,0 +1,14 @@
+{
+ "portada": {
+  "w": 1920,
+  "h": 1080,
+  "s": 1280,
+  "tiny": "data:image/webp;base64,UklGRnwAAABXRUJQVlA4IHAAAAAQBACdASocABAAPu1kqk4ppaQiMAgBMB2JZACdACHDFalHknugPbxvAAD8i9LUXANDv7NzNp/ufCq04OeOoqDYAVoD7UGiWe0Ulo5cE99eT0De/5VLWRNwG64IEgCoDg/ZbJkH0iqVoTiAgTPDIAAA"
+ },
+ "portada-v": {
+  "w": 900,
+  "h": 1500,
+  "s": 720,
+  "tiny": "data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAABQBQCdASocAC8APt1ao02opSMiNUgBEBuJYgC06CzwdShKjUv+asgFTIwIErkwJSGFkwAA3lG9hYpvzDHuI8BxOBRfYvGPHsDWal92h+tOCK7X4CDUR6suoQedpEbgEHodsT7DiEhtHeUQZludDYUVFQ0ZSvuRQ0yyyaX8XYDoMfHBLClY3jP0Ez1JHAAA"
+ }
+}

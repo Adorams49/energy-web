@@ -4,20 +4,24 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { openKit, pull, get } from './pack.js';
 import { ON } from './town.js';
+import { font, sheet } from './view.js';
 
-const DIR = new URL('../3d/', import.meta.url).href;
+const DIR = new URL('../3d/', import.meta.url).href, go = p => { p.catch(() => {}); return p; };      // el error se atiende donde se espera cada archivo
+const MODELS = go(pull(DIR + 'kit-1.bin')), MEN = go(pull(DIR + 'obreros.bin'));      // se piden apenas llega el programa, sin esperar a la tarjeta gráfica
 /** Devuelve enseguida: `T` ya se puede usar para armar materiales. `early` es lo que pide la primera parte del recorrido; `late`, lo del pueblo. */
 export function loadAll(renderer, tier, progress = () => {}) {
-  // las imágenes se decodifican fuera del hilo principal para no trabar la página mientras carga
-  const image = (url, o) => get(url, o).then(b => createImageBitmap(new Blob([b], { type: 'image/avif' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })), gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), an = Math.min(tier.lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), set = tier.lite ? 'm/' : 'tex/', T = {}, first = [], later = []; let n = 0, total = 0;
+  /* de cuatro en cuatro: si se decodifican todas a la vez acaparan el procesador y la página da un tirón */
+  let busy = 0; const line = [], next = () => { while (busy < 4 && line.length) { busy++; line.shift()().finally(() => { busy--; next(); }); } }, image = b => new Promise((ok, no) => { line.push(() => decode(b).then(ok, no)); next(); }), decode = b => createImageBitmap(new Blob([b], { type: 'image/avif' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), an = Math.min(tier.lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), set = tier.lite ? 'm/' : 'tex/', T = {}, first = [], later = []; let n = 0, total = 0;
+  const bag = (url, o) => go(get(url, o).then(b => { const h = 4 + new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, h - 4))); return key => { if (!H[key]) throw new Error('falta ' + key); return new Uint8Array(b, h + H[key][0], H[key][1]); }; })), near = bag(DIR + set + 'tex-1.bin');
   const step = p => { total++; return p.then(v => { progress(++n / total); return v; }); };
-  const tex = (key, srgb, wrap = true) => { const t = T[key] = new THREE.Texture(), late = /^(zinc|teja|asfalto|acera)_/.test(key); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; const p = image(DIR + set + key + '.avif', late ? { priority: 'low' } : {}).then(b => { t.image = b; t.needsUpdate = true; }); if (late) later.push(p); else first.push(step(p)); };
-  const kit = step(openKit(DIR + 'kit.bin')), men = step(pull(DIR + 'obreros.bin').then(b => gl.parseAsync(b.buffer, '')));
+  const tex = (key, srgb, wrap = true) => { const t = T[key] = new THREE.Texture(), late = /^(zinc|teja|asfalto|acera)_/.test(key); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; const p = (late ? far : near).then(f => image(f(key))).then(b => { t.image = b; t.needsUpdate = true; }); if (late) later.push(p); else first.push(step(p)); };
+  /* lo del pueblo se pide cuando ya bajó lo de la primera toma, para no quitarle velocidad */
+  const front = Promise.all([MODELS, MEN, near]), far = go(front.then(() => bag(DIR + set + 'tex-2.bin'))), kit2 = go(front.then(() => pull(DIR + 'kit-2.bin')).then(openKit)), kit = step(MODELS.then(openKit)), men = step(MEN.then(b => gl.parseAsync(b.buffer, '')));
   for (const k of ['zacate', 'monte', 'tierra', 'grava', 'concreto', 'repello', 'bloque', 'madera', 'asfalto', 'zinc', 'teja', 'acera']) for (const s of ['d', 'n', 'a']) if (!(s === 'a' && ['zacate', 'monte', 'tierra', 'grava'].includes(k)) && !(s === 'n' && k === 'monte')) tex(k + '_' + s, s === 'd');
   for (const k of ['pintura_a', 'pintura_n', 'acero_a', 'ruido']) tex(k, false); tex('acero_d', true);
   for (const k of ['jacaranda', 'arbol', 'mango', 'laurel', 'guanacaste', 'ocote']) { tex('p_' + k, true, false); tex('p_' + k + '_n', false, false); } tex('p_follaje', true, false); tex('corteza_d', true); tex('corteza_n', false); tex('nubes', false, false);
-  const late = Promise.all(later), all = p => { p.catch(() => {}); return p; };      // el error se atiende donde se espera cada grupo
-  return { T, kit: all(kit), men: all(men), early: all(Promise.all(first)), late: all(late) };
+  const late = Promise.all(later);
+  return { T, font: font(), kit: go(kit), kit2, men: go(men), early: go(Promise.all(first)), late: go(late) };
 }
 
 /** sube las texturas a la tarjeta de a poco y luego suelta la copia en memoria */
@@ -58,7 +62,7 @@ export function makeMaterials(T, U) {
       #endif`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOn;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vOn;'); };
   M.cristal = new THREE.MeshPhysicalMaterial({ color: '#dfeaf5', roughness: .03, metalness: 0, transparent: true, opacity: .2, envMapIntensity: 2.4, clearcoat: 1, clearcoatRoughness: .03, depthWrite: false });
   // rótulo con el logo y malla ciclón dibujados en lienzo
-  const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const cv = (w, h, f) => { const c = sheet(w, h); f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t; };
   const logo = 'M36 0H11C5 0 0 4 0 8V24H36V18H8.200V15.600H36V9H8.200C8.400 7.600 10.500 6.200 14 6.200H36ZM37.300 9H39.500C45 9 48 11.600 51 14.900V9H55V21H51C47.500 17.800 45 14.200 41 13.900V21H37.300ZM74.700 9H62.500C59.200 9 57 11.500 57 14V21H74.700V18H61V16.300H74.700V14H61.300C61.600 12.800 62.600 12 64 12H74.700ZM76.900 9H94.600V13C94.600 16 93 17.900 90.300 17.900L92.900 21H88.300L85.800 17.900H81.900V15H89C90.200 15 90.700 14.200 90.700 13.300V12H80.500V21H76.900ZM114 9H102C98.500 9 96 11.200 96 14V21H114V14H110V18H100.300V15C100.300 13 101.500 12 103.500 12H114ZM116 9H119.800V12C119.800 13.300 120.600 13.900 122 13.900H127.500C129 13.900 130 13.300 130 12V9H133.800V13.500C133.800 15.400 132.300 16.900 130 16.900H126.700V21H123V16.900H120C117.500 16.900 116 15.300 116 13.500ZM123 7.800H126V11H123Z';
   M.logo = new THREE.MeshStandardMaterial({ map: cv(1024, 192, g => { g.scale(1024 / 133.8, 192 / 24); g.fillStyle = '#0b1e66'; g.fill(new Path2D(logo)); }), transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
   M.logoB = M.logo.clone(); M.logoB.map = cv(1024, 192, g => { g.scale(1024 / 133.8, 192 / 24); g.fillStyle = '#ffffff'; g.fill(new Path2D(logo)); });

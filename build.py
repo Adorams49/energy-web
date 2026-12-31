@@ -28,7 +28,7 @@ ld = lambda d: '<script type="application/ld+json">' + json.dumps(d, ensure_asci
 def version():
     """Cambia solo cuando cambian los estilos o el JavaScript: obliga al navegador a bajar lo nuevo."""
     h = hashlib.sha1()
-    for f in ("assets/css/style.css", "assets/js/main.js", "assets/js/line.js"):
+    for f in ("assets/css/style.css", "assets/js/main.js", "assets/js/engine.js"):
         p = ROOT / f
         if p.exists():
             h.update(p.read_bytes().replace(b"\r\n", b"\n"))
@@ -40,6 +40,15 @@ OG = f'{DOMAIN}/assets/img/og.jpg?v={hashlib.sha1((ROOT / "assets/img/og.jpg").r
 
 
 # ---------------------------------------------------------------- fragmentos
+# el hilo del 3D se pide desde el encabezado: empieza a bajar junto con los estilos
+BOOT = f"""<script>if('transferControlToOffscreen'in HTMLCanvasElement.prototype)try{{window.__worker=new Worker('assets/js/engine.js?v={V}',{{type:'module'}})}}catch(e){{}}</script>
+  """
+P_ = json.loads((ROOT / "src/portada.json").read_text(encoding="utf-8"))
+_c = lambda n: f'srcset="assets/img/{n}-s.avif {P_[n]["s"]}w, assets/img/{n}.avif {P_[n]["w"]}w" type="image/avif"'
+COVER = f"""<style>.trip__pin{{background:url({P_['portada']['tiny']}) center/cover}}@media (max-aspect-ratio:95/100){{.trip__pin{{background-image:url({P_['portada-v']['tiny']})}}}}</style>
+    <picture class="trip__still" aria-hidden="true"><source media="(max-aspect-ratio: 95/100)" sizes="100vw" {_c('portada-v')}><source media="(max-aspect-ratio: 95/100)" srcset="assets/img/portada-v.webp"><source sizes="100vw" {_c('portada')}><img src="assets/img/portada.webp" alt="" width="1920" height="1080" fetchpriority="high"></picture>"""
+
+
 def img(p, name, alt, sizes, lazy=True, cls=""):
     from struct import unpack
     b = (ROOT / f"assets/img/{name}.webp").read_bytes()[:30]      # tamaño real, leído del encabezado WebP (VP8)
@@ -161,6 +170,13 @@ def group_name(u):
     return next(g["name"] for s in SERVICES if s["id"] == sid for g in s["groups"] if g["id"] == gid)
 
 
+def mini(n, cls, span, pan):
+    """Escena 3D: una imagen fija que se ve de inmediato (tools/carteles.mjs) y encima el lienzo, que aparece cuando el 3D está listo."""
+    w, h = 1920, 366 if "wide" in cls else 835
+    return (f'<div class="{cls}" aria-hidden="true"><picture><source media="(max-width: 900px)" srcset="assets/img/3d/{n}-m.avif"><img src="assets/img/3d/{n}.avif" alt="" width="{w}" height="{h}" loading="lazy" decoding="async"></picture>'
+            f'<canvas id="mini-{n}" data-span="{span}"{f" data-pan={pan}" if pan != "0" else ""}></canvas></div>')
+
+
 def home():
     areas = "\n".join(
         f"""      <article class="area{' is-on' if i == 0 else ''}">{img('', s['photo'], s['alt'], '(max-width: 800px) 92vw, 760px')}
@@ -170,20 +186,21 @@ def home():
         "phone": SITE["phone"], "phone_intl": SITE["phone_intl"], "areas": areas,
         "brands": "".join(f'<button type="button" data-q="{esc(b)}">{esc(b)}</button>' for b in SITE["brands"]),
         "index": json.dumps(index, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"),
-        "gallery": "\n".join(f'        <figure class="{"is-on" if i == 0 else ""}" data-title="{esc(c)}" data-url="servicios/{u.replace("/", ".html#")}" data-label="Ver {esc(group_name(u)[0].lower() + group_name(u)[1:])}">{img("", n, alt, "(max-width: 900px) 92vw, 1100px", lazy=i > 0)}</figure>' for i, (n, c, alt, u) in enumerate(SITE["gallery"])),
+        "gallery": "\n".join(f'        <figure class="{"is-on" if i == 0 else ""}" data-title="{esc(c)}" data-url="servicios/{u.replace("/", ".html#")}" data-label="Ver {esc(group_name(u)[0].lower() + group_name(u)[1:])}">{img("", n, alt, "(max-width: 900px) 92vw, 1100px", lazy=True)}</figure>' for i, (n, c, alt, u) in enumerate(SITE["gallery"])),
         "thumbs": "".join(f'<button type="button" data-i="{i}" aria-label="{esc(c)}"{" aria-current=true" if i == 0 else ""}><img src="assets/img/{n}-s.webp" alt="" width="160" height="120" loading="lazy" decoding="async"></button>' for i, (n, c, alt, u) in enumerate(SITE["gallery"])),
-        "goals": "".join(f"<li>{esc(g)}</li>" for g in SITE["goals"]),
+        "cover": COVER, "goals": "".join(f"<li>{esc(g)}</li>" for g in SITE["goals"]),
         "values": "\n".join(f'      <div class="glow"><h4>{esc(n)}</h4><p>{esc(t)}</p></div>' for n, t in SITE["values"]),
         "contact": contact(),
     }
     main = (ROOT / "src/home.html").read_text(encoding="utf-8")
+    main = re.sub(r"\{\{mini:(\w+):([^:]+):([\d.]+):(\d+)\}\}", lambda m: mini(*m.groups()), main)
     for k, v in fill.items():
         main = main.replace("{{" + k + "}}", v)
     org = ld({"@context": "https://schema.org", "@type": "LocalBusiness", "name": SITE["name"], "url": f"{DOMAIN}/", "logo": f"{DOMAIN}/assets/img/favicon.png",
               "image": OG, "slogan": SITE["slogan"], "description": SITE["description"], "telephone": SITE["phone_intl"], "email": SITE["email"],
               "address": {"@type": "PostalAddress", "streetAddress": ", ".join(SITE["address"][:2]), "addressLocality": "San Pedro Sula", "addressCountry": "HN"},
               "areaServed": {"@type": "Country", "name": "Honduras"}, "sameAs": list(SITE["social"].values())})
-    return page("", "home", head("", "Energy | Energía, telecomunicaciones y obra civil en Honduras", SITE["description"], "", '<link rel="modulepreload" href="assets/js/line.js">\n  ' + org), main)
+    return page("", "home", head("", "Energy | Energía, telecomunicaciones y obra civil en Honduras", SITE["description"], "", BOOT + org), main)
 
 
 def service(s):

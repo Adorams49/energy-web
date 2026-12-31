@@ -7,6 +7,7 @@ import { buildWorld } from './world.js';
 import { makeSky } from './sky.js';
 import { makePost } from './post.js';
 import { town, ON } from './town.js';
+import { view } from './view.js';
 export { makeMinis } from './minis.js';
 
 /* cámara por parada: posición, punto de mira y ángulo de visión */
@@ -61,7 +62,7 @@ export const gpuKind = n => /SwiftShader|llvmpipe|softpipe|Basic Render|Software
 
 const mark = n => performance.mark('3d ' + n);      // etapas del arranque: se ven en el panel Rendimiento
 export async function startLine(canvas, still, progress) {
-  mark('inicio');   const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, screen.width) < 760;
+  mark('inicio');   const phone = view.phone;
   // se pide la tarjeta dedicada y se mira cuál entregó el navegador de verdad: de eso depende la calidad
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance', stencil: false }), gl = renderer.getContext(), gpu = gpuName(gl), kind = gpuKind(gpu); if (kind === 'cpu') { renderer.dispose(); renderer.forceContextLoss(); throw new Error('Sin aceleración gráfica: ' + gpu); }
   const tier = phone ? { low: true, lite: true, msaa: 4, dpr: 1.15, shadow: 1024, mirror: .3, plants: .45, grass: 9000 } : kind === 'dedicated' ? { low: false, lite: false, msaa: 4, dpr: 1.5, shadow: 3072, mirror: .5, plants: 1, grass: 80000 } : { low: false, lite: true, msaa: 2, dpr: 1, shadow: 1024, mirror: .35, plants: .8, grass: 26000 };
@@ -72,7 +73,7 @@ export async function startLine(canvas, still, progress) {
   U.view.sunC = U.sunCol; U.view.amb = U.amb; const world = await buildWorld(assets, U, tier, rest); mark('escena'); const scene = new THREE.Scene(); scene.add(world.root); const cam = new THREE.PerspectiveCamera(40, 1, .25, 2600), virt = new THREE.PerspectiveCamera(); cam.layers.enable(1); U.view.mirror = virt; 
   const sun = new SunLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(tier.shadow, tier.shadow); sun.shadow.bias = -.00035; sun.shadow.normalBias = .045; sun.shadow.radius = 2.4; scene.add(sun);
   const lens2 = new THREE.PerspectiveCamera(), fit = sun.shadow.updateMatrices.bind(sun.shadow), sunAt = V(0, 0, 0); lens2.near = .3; sun.shadow.updateMatrices = (l, c) => { if (c === cam) { lens2.fov = portrait ? 74 : 54; lens2.aspect = cam.aspect * 1.32; lens2.far = tier.low ? 95 : tier.lite ? 125 : 175; lens2.updateProjectionMatrix(); lens2.matrixWorld.copy(c.matrixWorld); lens2.matrixWorldInverse.copy(c.matrixWorldInverse); sun.shadow.camera.far = lens2.far; } fit(l, c === cam ? lens2 : c); };
-  const sky = makeSky(renderer, assets.T.ruido, assets.T.nubes); scene.add(sky.mesh); sky.mesh.layers.enable(2); scene.traverse(o => { if (o.isMesh && !o.layers.isEnabled(1) && !o.userData.noMirror) o.layers.enable(2); if (o.isLight) o.layers.enableAll(); }); const post = makePost(renderer, tier);
+  const sky = makeSky(renderer, assets.T.ruido, assets.T.nubes); scene.add(sky.mesh); sky.mesh.layers.enable(2); const layers = root => root.traverse(o => { if (o.isMesh && !o.layers.isEnabled(1) && !o.userData.noMirror) o.layers.enable(2); if (o.isLight) o.layers.enableAll(); }); layers(scene); const post = makePost(renderer, tier);
 
   /* luces de la noche: un foco con sombra para el medidor. Los demás focos, los faroles y los porches se calculan en town.js, que cuesta mucho menos compilar */
   const lampSpot = new THREE.SpotLight('#ffdcb0', 0, 22, .60, .85, 1.8); lampSpot.position.set(480.9, 6.4, 19.4); lampSpot.target.position.set(484.4, 1.3, 13.6); lampSpot.castShadow = true; lampSpot.shadow.mapSize.set(2048, 2048); lampSpot.shadow.bias = -.0009; lampSpot.shadow.normalBias = .03; lampSpot.shadow.camera.near = .5; lampSpot.shadow.radius = 2.2; scene.add(lampSpot, lampSpot.target);
@@ -90,9 +91,9 @@ export async function startLine(canvas, still, progress) {
   beam.position.copy(from); beam.lookAt(to); beam.frustumCulled = false; beam.renderOrder = 5; scene.add(beam);
 
   scene.traverse(o => { if (o.isLight) o.layers.enableAll(); });
-  let w = 0, h = 0, dpr = Math.min(Math.max(1, devicePixelRatio), tier.dpr), portrait = false; const mirrorRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.mirror.tMirror.value = mirrorRT.texture;
+  let w = 0, h = 0, dpr = Math.min(Math.max(1, view.dpr), tier.dpr), portrait = false; const mirrorRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.mirror.tMirror.value = mirrorRT.texture;
   function resize() {
-    const r = canvas.getBoundingClientRect(); if (Math.abs(r.width - w) < 1 && Math.abs(r.height - h) < 1) return; w = r.width; h = r.height; if (!w || !h) return; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); const b = renderer.getDrawingBufferSize(U.wire.uRes.value); U.wire.uMin.value = .95 * dpr; post.size(b.x, b.y); mirrorRT.setSize(Math.round(b.x * tier.mirror), Math.round(b.y * tier.mirror)); portrait = w / h < .95; cam.aspect = w / h;
+    if (Math.abs(view.w - w) < 1 && Math.abs(view.h - h) < 1) return; w = view.w; h = view.h; if (!w || !h) return; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); const b = renderer.getDrawingBufferSize(U.wire.uRes.value); U.wire.uMin.value = .95 * dpr; post.size(b.x, b.y); mirrorRT.setSize(Math.round(b.x * tier.mirror), Math.round(b.y * tier.mirror)); portrait = w / h < .95; cam.aspect = w / h;
   }
 
   /* reflejo plano: la escena vista desde debajo de la superficie, recortada en el plano */
@@ -105,7 +106,6 @@ export async function startLine(canvas, still, progress) {
   }
 
   const pos = V(), tgt = V(), dirV = V(), lookV = V(), shot = { pos: V(0, 0, 0) }, mouse = { x: 0, y: 0, tx: 0, ty: 0 }, focus = V(); let sky7At = null, eco = false, count = 0, envAt = -1, lastU = -1, shadowed = false;
-  if (!still && matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { mouse.tx = e.clientX / innerWidth * 2 - 1; mouse.ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
   /* luz y cielo para un punto del recorrido */
   function tone(u) {
     let d = 0; while (d < DAY.length - 2 && u > DAY[d + 1].k) d++; const A = DAY[d], B = DAY[d + 1], k = clamp((u - A.k) / (B.k - A.k)), n = key => lerp(A[key], B[key], k), col = (key, o) => o.copy(A[key]).lerp(B[key], k), lit = n('lit');
@@ -116,7 +116,7 @@ export async function startLine(canvas, still, progress) {
     resize(); if (!w || !h) return; renderer.info.reset();
     // `sky` es el punto del recorrido completo (6 a 7: regreso al inicio); `u`, el mismo punto visto por la escena
     const i = Math.min(N, Math.floor(p)), f = p - i, sky7 = i === N ? N + f : i + (f <= 0 ? 0 : ease(f)), u = sky7 > N + .5 ? 0 : Math.min(N, sky7); fly(sky7, shot); pos.copy(shot.pos); if (portrait) shot.yaw += lerp(TALL[i], TALL[i + 1], sky7 - i); const dist = shot.far, calm = i === N && f > 0 ? 0 : 1;
-    mouse.x = lerp(mouse.x, mouse.tx, 1 - Math.exp(-dt * 3)); mouse.y = lerp(mouse.y, mouse.ty, 1 - Math.exp(-dt * 3)); dirV.set(Math.sin(shot.yaw) * Math.cos(shot.pitch), Math.sin(shot.pitch), -Math.cos(shot.yaw) * Math.cos(shot.pitch)); tgt.copy(pos).addScaledVector(dirV, dist); const sway = dist * .022;
+    if (!still && view.hover) { mouse.tx = view.mx * 2 - 1; mouse.ty = view.my * 2 - 1; } mouse.x = lerp(mouse.x, mouse.tx, 1 - Math.exp(-dt * 3)); mouse.y = lerp(mouse.y, mouse.ty, 1 - Math.exp(-dt * 3)); dirV.set(Math.sin(shot.yaw) * Math.cos(shot.pitch), Math.sin(shot.pitch), -Math.cos(shot.yaw) * Math.cos(shot.pitch)); tgt.copy(pos).addScaledVector(dirV, dist); const sway = dist * .022;
     if (!still) { pos.x += Math.sin(time * .23) * dist * .009 * calm; pos.y += Math.sin(time * .17 + 1) * dist * .004 * calm; } pos.x += mouse.x * sway; pos.y -= mouse.y * sway * .5; if (portrait) pos.addScaledVector(dirV, -.12 * dist * (calm || 1)); pos.y = Math.max(pos.y, height(pos.x, pos.z) + 1.5); cam.position.copy(pos); cam.lookAt(calm ? tgt : lookV.copy(pos).add(dirV));
     // el tema queda a la derecha del texto; en vertical, arriba
     if (portrait) cam.setViewOffset(w, h, 0, h * (.17 + .09 * (1 - clamp(u))), w, h); else cam.setViewOffset(w, h, -w * clamp((w - 700) / 5200, .04, .12), 0, w, h);
@@ -139,14 +139,14 @@ export async function startLine(canvas, still, progress) {
     const g = post.light, lamps = [...U.lamps.map(q => ({ q, c: [1, .72, .42], k: .017 * glow(q) })), { q: SITE, c: [1, .9, .74], k: .025 },  ...U.beacons.map((q, j) => ({ q, c: [1, .10, .05], k: (j === 1 ? .03 : .007) * flash }))].map(o => ({ ...o, e: o.q.distanceTo(focus) })).sort((x, y) => x.e - y.e);
     for (let j = 0; j < post.LAMPS; j++) { const o = lamps[j]; if (o && lit > .06) { g.uLamp.value[j].set(o.q.x, o.q.y, o.q.z, o.k * (o.c[0] === 1 && o.c[1] === .72 ? 1 : night) * (o.c[1] > .5 && o.k > .02 ? 1 - .85 * smooth(4.7, 5.4, u) : 1)); g.uLampC.value[j].set(...o.c); } else g.uLamp.value[j].w = 0; }
     g.uSunDir.value.copy(dir); g.uSunCol.value.copy(U.sunCol.value); g.uVol.value = n('vol'); g.uFar.value = Math.min(sun.shadow.camera.far * .95, 190); g.uT.value = still ? 0 : time; g.uAO.value = 1;
-    const m = post.mix; col('fog', m.uFog.value); col('glow', m.uGlow.value); m.uDens.value = n('dens'); const o = post.out; o.toneMappingExposure.value = n('exp'); o.uLift.value.fromArray(A.lift).lerp(tmpV.fromArray(B.lift), k); o.uGain.value.fromArray(A.gain).lerp(tmpV.fromArray(B.gain), k); o.uSat.value = n('sat'); o.uCon.value = n('con'); o.uT.value = still ? 0 : time; o.uPx.value.set(1 / U.wire.uRes.value.x, 1 / U.wire.uRes.value.y); o.uSharp.value = clamp((devicePixelRatio - dpr) * .9, 0, .75); o.uBloom.value = lerp(.2, .2, night);
+    const m = post.mix; col('fog', m.uFog.value); col('glow', m.uGlow.value); m.uDens.value = n('dens'); const o = post.out; o.toneMappingExposure.value = n('exp'); o.uLift.value.fromArray(A.lift).lerp(tmpV.fromArray(B.lift), k); o.uGain.value.fromArray(A.gain).lerp(tmpV.fromArray(B.gain), k); o.uSat.value = n('sat'); o.uCon.value = n('con'); o.uT.value = still ? 0 : time; o.uPx.value.set(1 / U.wire.uRes.value.x, 1 / U.wire.uRes.value.y); o.uSharp.value = clamp((view.dpr - dpr) * .9, 0, .75); o.uBloom.value = lerp(.2, .2, night);
 
     const river = u > 1.1 && u < 2.95, wet = U.wet.value; U.mirror.uMirror.value = 0; count++; const moving = Math.abs(sky7 - lastU) > 2e-4; lastU = sky7; if (shadowed && !eco && (river || (wet > .02 && u < 5.4))) { if (!tier.lite || moving || count % 2 === 1) mirror(river ? WATER : G + .06, river); U.mirror.uMirror.value = river ? smooth(1.1, 1.3, u) * (1 - smooth(2.75, 2.95, u)) : 1; }
     renderer.shadowMap.needsUpdate = !shadowed || count % (tier.lite ? (moving ? 2 : 4) : 1) === 0;
     post.render(scene, cam, sun); shadowed = true;
   }
   const tmpC = new THREE.Color(), tmpD = new THREE.Color(), tmpV = V();
-  const envs = [], bake = u => { tone(u); envs.push([u, sky.bake()]); }, bakeAt = u => { tone(u); const e = sky.bake(); if (sky7At !== null) tone(sky7At); return e; }; bake(0); await rest(); bake(2.3); await rest(); mark('cielos'); await assets.early; mark('texturas'); await upload(renderer, assets.T, rest); mark('subidas');
+  const envs = [], bake = u => { tone(u); envs.push([u, sky.bake()]); }, bakeAt = u => { tone(u); const e = sky.bake(); if (sky7At !== null) tone(sky7At); return e; }; bake(0); await rest(); bake(2.3); await rest(); mark('cielos');
   /* materiales por grupos, para no trabar la página. El navegador los compila en paralelo */
   const done = new Set(), compile = async (list, pause = rest) => {
     scene.environment ||= envs[0][1]; const wait = []; let t0 = performance.now(); for (const o of list) { const key = o.material.uuid + !!o.isInstancedMesh + !!o.instanceColor + o.receiveShadow; if (done.has(key)) continue; done.add(key); renderer.setRenderTarget(post.target); wait.push(renderer.compileAsync(o, cam, scene)); renderer.setRenderTarget(null); if (performance.now() - t0 > 7) { await pause(); t0 = performance.now(); } }
@@ -156,15 +156,15 @@ export async function startLine(canvas, still, progress) {
   /* sube la geometría a la tarjeta antes de que haga falta, dibujándola en un cuadro diminuto: así no hay tirones al llegar a cada escena */
   const speck = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: tier.msaa }), warm = list => { const all = meshes(), was = all.map(o => [o.visible, o.frustumCulled]), on = new Set(list), up = []; for (const o of list) for (let g = o.parent; g; g = g.parent) if (!g.visible) { up.push(g); g.visible = true; } all.forEach(o => { o.visible = on.has(o); o.frustumCulled = false; }); const auto = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(speck); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.shadowMap.needsUpdate = auto; up.forEach(g => g.visible = false); all.forEach((o, i) => { [o.visible, o.frustumCulled] = was[i]; }); };
   /* 1. lo que se ve al comienzo: con esto ya puede arrancar */
-  let shown = null; const prepare = async () => { tone(0); world.zone(0); world.drive.update(1.1, .016, still); const list = meshes().filter(inside), post2 = Promise.all(post.compile()); shown = new Set(list); await compile(list); await post2; mark('compilado'); draw(0, 0, .016); mark('primer cuadro'); await rest(); for (const v of [1.5, 1, .5, 0, 0]) { draw(v, 0, .016); await rest(); } shadowed = false; draw(0, 0, .016); draw(0, 0, .016); mark('listo'); };
+  let shown = null; const prepare = async () => { tone(0); world.zone(0); world.drive.update(1.1, .016, still); const list = meshes().filter(inside), post2 = Promise.all(post.compile()); shown = new Set(list); const ready = compile(list); await assets.early; mark('texturas'); await upload(renderer, assets.T, rest); mark('subidas'); await ready; await post2; mark('compilado'); draw(0, 0, .016); mark('primer cuadro'); await rest(); for (const v of [1.5, 1, .5, 0, 0]) { draw(v, 0, .016); await rest(); } shadowed = false; draw(0, 0, .016); draw(0, 0, .016); mark('listo'); };
   /* 2. lo demás, mientras se lee la portada: texturas, cielos y piezas del pueblo y de la noche. `open` dice hasta qué parada se puede avanzar sin tirones */
-  let open = 0; const idle = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
-  const finish = async () => {
-    const list = meshes(), n = tier.low ? 4 : 6; list.sort((a, b) => shown.has(b) - shown.has(a)); await compile(list, idle); for (let i = 0; i < list.length; i += n) { if (i % (n * 4) === 0 && shown.has(list[i]) === false) open = 1; warm(list.slice(i, i + n)); await idle(); } open = 1;
+  let open = 0;
+  const finish = async idle => {
+    await world.more(idle); layers(world.root); world.zone(sky7At ?? 0); mark('pueblo'); const list = meshes(), n = tier.low ? 4 : 6; list.sort((a, b) => shown.has(b) - shown.has(a)); await compile(list, idle); for (let i = 0; i < list.length; i += n) { if (i % (n * 4) === 0 && shown.has(list[i]) === false) open = 1; warm(list.slice(i, i + n)); await idle(); } open = 1;
     await assets.late; await upload(renderer, assets.T, idle); open = 2; for (const u of [2.7, 3, 3.14, 3.28, 3.4, 3.5, 3.6, 3.68, 3.8, 4, 4.2, 4.46, 4.75, 5.1, 6, 6.36, 6.46, 6.56, 7]) { await idle(); bake(u); if (sky7At !== null) tone(sky7At); }
     release(assets.T); open = N + 1; mark('completo');
   };
   /* si el equipo no alcanza, baja la resolución antes que la fluidez */
   let slow = 0, seen = 0; const pace = dt => { if (open <= N || seen < 150) { seen++; return; } if (dt > .036 && dt < .2) slow++; else slow = Math.max(0, slow - .5); if (slow < 50) return; slow = 0; if (dpr > .8) { dpr = Math.max(.75, dpr - .12); w = 0; } else if (!eco) { eco = true; cam.layers.disable(1); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } };
-  return { draw, pace, envs, bakeAt, late: assets.late, read: world.read, tier, gpu, kind, prepare, finish, get open() { return open; }, SHOTS, renderer, scene, cam, U, world, DAY, info: () => renderer.info.render, size: () => [w, h, dpr, eco], setScale: v => { dpr = v; w = 0; eco = false; cam.layers.enable(1); } };
+  return { draw, pace, full: world.full, envs, bakeAt, late: assets.late, read: world.read, tier, gpu, kind, prepare, finish, get open() { return open; }, SHOTS, renderer, scene, cam, U, world, DAY, info: () => renderer.info.render, size: () => [w, h, dpr, eco], setScale: v => { dpr = v; w = 0; eco = false; cam.layers.enable(1); } };
 }

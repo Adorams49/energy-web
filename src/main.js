@@ -33,50 +33,47 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   });
 }
 
-/* ---------- recorrido ---------- */
+/* ---------- recorrido: la página lleva los textos y los botones; el 3D va en un hilo aparte (src/engine.js) ---------- */
 const trip = $('.trip');
 if (trip) {
-  const stops = $$('.stop', trip), volts = $('#volts'), num = $('b', volts), unit = $('span', volts), uni = $('#uni'), marks = $$('button', uni), pin = $('.trip__pin'), play = $('#play'), N = stops.length - 1;
-  /* el recorrido se reproduce solo: segundos de lectura en cada parada y de viaje entre ellas */
-  const STAY = [2.6, 1.6, 2, 1.6, 2, 1.6, 1.8], GO = [2.3, 3.7, 4.3, 3.6, 3.1, 3.2, 3.5]; let line = null; const free = n => !line || line.open >= n;      // no sale hacia una parada que todavía se está preparando
-   let i = 0, t = 0, going = false, on = !still, cutting = 0;
-  const p = () => going ? i + Math.min(1, t) : i, label = () => { play.setAttribute('aria-label', on ? 'Pausar el recorrido' : 'Reproducir el recorrido'); play.classList.toggle('is-off', !on); };
-  const cut = n => { clearTimeout(cutting); pin.classList.add('is-cut'); cutting = setTimeout(function wait() { if (!free(n)) { cutting = setTimeout(wait, 60); return; } cutting = 0; i = n; t = 0; going = false; setTimeout(() => pin.classList.remove('is-cut'), 90); }, still ? 0 : 340); };      // corte con fundido
-  const step = dt => { if (!on || cutting || root.classList.contains('lock') || stops.some(s => s.contains(document.activeElement) && document.activeElement.matches(':focus-visible'))) return; if (going) { t += dt / GO[i]; if (t >= 1) { i = (i + 1) % (N + 1); t = 0; going = false; } } else if ((t += dt) > STAY[i] && free(i + 1)) { t = 0; going = true; }      // tras la última parada sube al cielo, amanece y baja en la primera
-    };
-  marks.forEach(b => b.addEventListener('click', () => { const n = +b.dataset.go; if (on && !going && n === i + 1 && free(n)) { t = 0; going = true; } else if (going || n !== i) cut(n); }));
-  play.addEventListener('click', () => { on = !on; label(); }); label();
-  const V = stops.map(s => +s.dataset.volts || 0); let shown = -1;
+  const stops = $$('.stop', trip), volts = $('#volts'), num = $('b', volts), unit = $('span', volts), uni = $('#uni'), marks = $$('button', uni), pin = $('.trip__pin'), play = $('#play'), bar = $('#load'), N = stops.length - 1, minis = $$('.mini canvas');
+  let on = !still, engine = null; const tell = m => engine?.postMessage(m), label = () => { play.setAttribute('aria-label', on ? 'Pausar el recorrido' : 'Reproducir el recorrido'); play.classList.toggle('is-off', !on); };
+  marks.forEach(b => b.addEventListener('click', () => tell({ go: +b.dataset.go }))); play.addEventListener('click', () => { on = !on; label(); tell({ on }); }); label();
+  const V = stops.map(s => +s.dataset.volts || 0), was = new Map(), put = (key, v, f) => { if (was.get(key) !== v) { was.set(key, v); f(v); } }, prop = (el, k, v) => put(k, v, () => el.style.setProperty(k, v)); let shown = -1;      // solo se toca lo que cambió
   const ui = p => {
     const round = Math.round(p), near = round % (N + 1), on = Math.abs(p - round) < .3 ? near : -1;
     if (on !== shown) { shown = on; stops.forEach((s, i) => s.classList.toggle('is-on', i === on)); marks.forEach((b, i) => { if (i + 1 === on) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
-    marks.forEach((b, i) => b.classList.toggle('is-past', p > i + .8 && p < N + .45));
-    uni.style.setProperty('--run', clamp(p > N ? 1 - (p - N) * 2.2 : (p - 1) / (N - 1), .002, 1));
-    const dark = p > N ? 1 - clamp((p - N - .36) / .2, 0, 1) : clamp((p - 3.34) / .34, 0, 1); pin.style.setProperty('--veil', p > N ? (1 - .75 * clamp((p - N - .08) / .15, 0, 1) * clamp((N + .82 - p) / .16, 0, 1)).toFixed(3) : 1); pin.style.setProperty('--dark', (dark * dark * (3 - 2 * dark)).toFixed(3)); pin.classList.toggle('is-night', dark > .5); pin.classList.toggle('is-first', p < .5 || p > N + .5);
+    marks.forEach((b, i) => put(b, p > i + .8 && p < N + .45, v => b.classList.toggle('is-past', v)));
+    prop(uni, '--run', clamp(p > N ? 1 - (p - N) * 2.2 : (p - 1) / (N - 1), .002, 1).toFixed(4));
+    const dark = p > N ? 1 - clamp((p - N - .36) / .2, 0, 1) : clamp((p - 3.34) / .34, 0, 1); prop(pin, '--veil', p > N ? (1 - .75 * clamp((p - N - .08) / .15, 0, 1) * clamp((N + .82 - p) / .16, 0, 1)).toFixed(3) : '1'); prop(pin, '--dark', (dark * dark * (3 - 2 * dark)).toFixed(3)); put('night', dark > .5, v => pin.classList.toggle('is-night', v)); put('first', p < .5 || p > N + .5, v => pin.classList.toggle('is-first', v));
     // el voltaje baja por pasos reales: 138 kV, 69 kV, 13.8 kV y 240 V
-    volts.classList.toggle('is-on', p > .63 && p < 4.37 && Math.abs(p - 3.45) > .13);
+    put('volts', p > .63 && p < 4.37 && Math.abs(p - 3.45) > .13, v => volts.classList.toggle('is-on', v));
     const i = clamp(Math.floor(p), 1, 3), t = clamp((p - i - .3) / .4, 0, 1), v = V[i] * Math.pow(V[i + 1] / V[i], t), kv = v >= 1000;
-    num.textContent = kv ? (v >= 1e5 || Math.abs(v - 69000) < 1 ? Math.round(v / 1000) : (v / 1000).toFixed(1)) : Math.round(v / 10) * 10; unit.textContent = kv ? 'kV' : 'V';
+    put('num', String(kv ? (v >= 1e5 || Math.abs(v - 69000) < 1 ? Math.round(v / 1000) : (v / 1000).toFixed(1)) : Math.round(v / 10) * 10), v => { num.textContent = v; }); put('unit', kv ? 'kV' : 'V', v => { unit.textContent = v; });
   };
-  const flat = () => root.classList.add('no-gl');          // sin WebGL el recorrido se lee como una lista normal
-  const supported = (() => { try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; } })();
-  if (!supported) flat();
-  else {
-    let last = 0, tick = 0, clock = 0, minis = null; ui(p());
-    const frame = ms => {
-      requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016), r = trip.getBoundingClientRect(); last = ms; nav.classList.toggle('is-over', r.bottom > 120); minis?.draw(on ? dt : 0, r.bottom > 0); if (r.bottom <= 0) return;
-      const run = on || still ? dt : 0; step(dt); clock += run; const q = p(); ui(q); line.draw(window.__shot ?? q, clock, run); if (!document.hidden) line.pace(dt); if (q > 3.4 && q < 4.6 && (tick += run) > 1.5) { tick = 0; line.read(); }
-    };
-    const bar = $('#load'); for (const f of ['kit.bin', 'obreros.bin']) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = 'assets/3d/' + f; document.head.append(l); }      // lo más pesado empieza a bajar junto con el programa
-    import('./line.js').then(async m => {
-      const l = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v * .8)); await l.prepare(); bar?.style.setProperty('--v', 1); line = l;
-      pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, state: () => ({ p: p(), on, i, t, going }), jump: v => { i = Math.min(N, Math.floor(v)); t = v - i; going = t > 0; if (!going) t = 0; } }; 
-      minis = window.__minis = m.makeMinis(line, still, () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))); minis.ready.catch(e => { console.error(e); minis = null; root.classList.add('no-minis'); });      // la página después del recorrido se prepara a la par
-      await line.finish();
-    })
-      .catch(e => { console.error(e); flat(); });
-  }
-  if (root.classList.contains('no-gl')) nav.classList.remove('is-over');
+  const flat = () => { engine?.terminate?.(); engine = null; root.classList.add('no-gl'); nav.classList.remove('is-over'); };          // sin 3D el recorrido se lee como una lista normal y las escenas quedan como imágenes
+  ui(0);
+
+  /* lo que el 3D necesita saber: medidas, dónde va cada escena y el cursor. Se manda solo cuando cambia */
+  const mouse = matchMedia('(hover: hover)').matches && !still, look = () => { const r = pin.getBoundingClientRect(), rects = {}; for (const c of minis) { const q = c.getBoundingClientRect(); rects[c.id] = { top: q.top, width: q.width, height: q.height }; } return { trip: r.bottom, top: r.top, view: { w: r.width, h: r.height, dpr: devicePixelRatio || 1, vw: innerWidth, vh: innerHeight, rects } }; };
+  let due = 0, size = false; const tellView = () => { due = 0; const m = look(); if (root.classList.contains('no-gl')) return; nav.classList.toggle('is-over', m.trip > Math.max(120, m.view.h * .45 + 70)); prop(trip, '--sink', clamp(-m.top / (m.view.h * .28), 0, 1).toFixed(3)); if (size) m.resized = true; size = false; tell(m); }, moved = () => { due ||= requestAnimationFrame(tellView); };
+  addEventListener('scroll', moved, { passive: true }); new ResizeObserver(() => { size = true; moved(); }).observe(document.body); addEventListener('resize', () => { size = true; moved(); });
+  if (mouse) { let at = 0; addEventListener('pointermove', e => { const x = e.clientX / innerWidth, y = e.clientY / innerHeight; at ||= requestAnimationFrame(() => { at = 0; tell({ view: { mx: x, my: y } }); }); }, { passive: true }); }
+  const hold = () => put('hold', root.classList.contains('lock') || stops.some(s => s.contains(document.activeElement) && document.activeElement.matches(':focus-visible')), v => tell({ hold: v })); ['focusin', 'focusout'].forEach(e => trip.addEventListener(e, () => setTimeout(hold))); new MutationObserver(hold).observe(root, { attributes: true, attributeFilter: ['class'] });
+
+  const hear = m => {
+    if ('p' in m) ui(m.p); if ('load' in m) bar?.style.setProperty('--v', m.load); if ('cut' in m) pin.classList.toggle('is-cut', m.cut); if (m.live) { pin.classList.add('is-live'); root.dataset.gpu = m.kind; performance.mark('3d video'); } if (m.mini) document.getElementById(m.mini)?.parentNode.classList.add('is-live'); if (m.done) performance.mark('3d completo');
+  };
+  const start = (gl, list) => { const m = look(); return { trip: m.trip, view: { ...m.view, phone: matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, screen.width) < 760, hover: mouse }, on, start: { still, canvas: gl, minis: Object.fromEntries(list.map(([c, q]) => [q.id, { canvas: c, span: +q.dataset.span || 0, pan: +q.dataset.pan || 0 }])) } }; };
+  /* en la página: navegadores sin lienzos fuera de pantalla */
+  const here = async () => { try { const { makeEngine } = await import('./engine.js'), e = makeEngine(m => m.fail ? flat() : hear(m)); engine = { postMessage: m => e.on(m) }; window.__engine = e; e.on(start($('#gl'), minis.map(c => [c, c]))); } catch (e) { console.error(e); flat(); } };
+  const apart = () => {
+    const w = window.__worker || new Worker(new URL('./engine.js' + new URL(import.meta.url).search, import.meta.url), { type: 'module' }), all = [$('#gl'), ...minis]; let live = false;
+    const back = () => { w.terminate(); all.forEach(c => { const n = document.getElementById(c.id), q = n.cloneNode(); n.replaceWith(q); if (n !== $('#gl')) minis[minis.indexOf(n)] = q; }); here(); };      // un lienzo entregado al otro hilo ya no se puede recuperar: se pone uno nuevo
+    w.onmessage = ({ data: m }) => { if (m.fail) { if (live || m.cpu) flat(); else back(); return; } live ||= m.live; hear(m); }; w.onerror = e => { console.error(e.message); if (!live) back(); };
+    const off = all.map(c => c.transferControlToOffscreen()); engine = w; w.postMessage(start(off[0], minis.map((c, i) => [off[i + 1], c])), off);
+  };
+  if (window.__here || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) here(); else try { apart(); } catch (e) { console.error(e); here(); }
 }
 
 /* ---------- especialidades: la que se señala se abre ---------- */

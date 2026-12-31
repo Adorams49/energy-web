@@ -5,6 +5,7 @@ import { V, G, clamp, lerp, height, random, at, along, Steel, makeWires, TOWER, 
 import { town, CELL, ROWS } from './town.js';
 import { makeMaterials } from './materials.js';
 import { detail } from './pack.js';
+import { sheet } from './view.js';
 import { makeLand, makeStreet, path } from './land.js';
 import { makePeople } from './people.js';
 import { makeSparks, makePollen } from './sparks.js';
@@ -22,7 +23,8 @@ const METER = (mx, mz, tool) => {
 
 /* `rest` deja respirar a la página entre etapas */
 export async function buildWorld(assets, U, tier, rest) {
-  const T = assets.T, land = await makeLand(T, U, tier, rest); performance.mark('3d paisaje'); const kit = await assets.kit, men = await assets.men;      // el paisaje no depende de los modelos: se calcula mientras bajan
+  const soon = [], later = f => soon.push(f);      // lo que no sale en la primera toma se arma después, cuando el video ya corre
+  const T = assets.T, land = await makeLand(T, U, tier, rest); performance.mark('3d paisaje'); const kit = await assets.kit, men = await assets.men; await assets.font;      // el paisaje no depende de los modelos: se calcula mientras bajan
   const root = new THREE.Group(), M = makeMaterials(T, U), P = kit, S = new Steel(M, tier.lite), W = makeWires(U.wire), R = random(7), PI = Math.PI, H = PI / 2;
   await rest(); root.add(land, makeStreet(T, U, M)); await rest();
 
@@ -104,7 +106,7 @@ export async function buildWorld(assets, U, tier, rest) {
 
   /* ---------- medidor ---------- */
   const mx = 484, mz = 13.9; put('murete', mx, G, mz); put('medidor_cara', mx, G, mz); put('medidor_vidrio', mx, G, mz); { const c = V(mx + .02, G + 5.42, mz + .55); W.add(tops[5][3], c, .9, .014, 20); }
-  const face = document.createElement('canvas'); face.width = face.height = tier.lite ? 512 : 1024; const tex = new THREE.CanvasTexture(face); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; M.caratula = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: .05, roughness: .5, color: '#a9aeb6' }); U.face = M.caratula;
+  const face = sheet(tier.lite ? 512 : 1024, tier.lite ? 512 : 1024), tex = new THREE.CanvasTexture(face); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; M.caratula = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: .05, roughness: .5, color: '#a9aeb6' }); U.face = M.caratula;
   const x = face.getContext('2d'); x.scale(face.width / 1024, face.width / 1024); let kwh = 48213.4, tick = 0;
   const read = () => {
     kwh += .1; tick++; const F = (w, s) => x.font = `${w} ${s}px Saira, sans-serif`; x.fillStyle = '#e9edf2'; x.fillRect(0, 0, 1024, 1024); x.strokeStyle = '#c3cad3'; x.lineWidth = 6; x.beginPath(); x.arc(512, 512, 488, 0, 7); x.stroke(); x.textAlign = 'center'; x.fillStyle = '#0b1e66'; F(700, 74); x.fillText('ENERGY', 512, 180); F(500, 28); x.fillText('MEDIDOR ELECTRÓNICO MULTIFUNCIÓN', 512, 222);
@@ -113,7 +115,7 @@ export async function buildWorld(assets, U, tier, rest) {
     [...kwh.toFixed(1).replace('.', '')].forEach((d, i) => seg(+d, 262 + i * 80 + (i === 5 ? 12 : 0), 336, 60, 118)); x.fillStyle = '#1c2418'; x.fillRect(664, 444, 11, 11); F(600, 34); x.textAlign = 'right'; x.fillText('kWh', 780, 500); x.textAlign = 'left'; F(600, 26); x.fillText('240 V', 256, 318); x.fillText('A  B  N', 400, 318); x.fillText(['▸', '▸▸', '▸▸▸'][tick % 3], 690, 318); x.fillText('01  ENERGÍA ACTIVA', 256, 500);
     x.fillStyle = '#0b1e66'; x.textAlign = 'center'; F(600, 34); x.fillText('CL200   240 V   3W   60 Hz', 512, 606); F(500, 27); x.fillText('TIPO 2S   TA 30   Kh 1', 512, 646); x.fillStyle = '#fff'; x.fillRect(300, 676, 424, 122); x.fillStyle = '#14161a'; let X = 322; for (let i = 0; X < 700; i++) { const b = [3, 6, 3, 9, 4, 3, 7][(i * 5) % 7]; if (i % 2 === 0) x.fillRect(X, 690, b, 66); X += b; } F(500, 26); x.fillText('504  2564  9918', 512, 786); x.fillStyle = tick % 2 ? '#d11a1a' : '#5a1212'; x.beginPath(); x.arc(250, 736, 13, 0, 7); x.fill(); x.fillStyle = '#2c333b'; x.beginPath(); x.arc(774, 736, 24, 0, 7); x.fill(); x.fillStyle = '#0c0f12'; x.beginPath(); x.arc(774, 736, 15, 0, 7); x.fill(); tex.needsUpdate = true;
   };
-  read(); document.fonts?.load('600 40px Saira').then(read).catch(() => {});
+  read();
 
   await rest(); area = 'tel';
   /* ---------- obra civil ---------- */
@@ -139,7 +141,7 @@ export async function buildWorld(assets, U, tier, rest) {
   { const y = base.y + 6.4, w = 2.3; for (let i = 0; i < 13; i++) S.box(cx - w + .18 + i * .355, y + .02, cz + 1.05, .33, .04, 1.7, '#8f979d'); for (const x of [-w, 0, w]) for (const z of [.25, 1.9]) S.rod(V(cx + x, y, cz + z), V(cx + x, y + 1.05, cz + z), .024, '#e0a51c'); for (const h of [.55, 1.05]) { S.rod(V(cx - w, y + h, cz + 1.9), V(cx + w, y + h, cz + 1.9), .02, '#e0a51c'); for (const x of [-w, w]) S.rod(V(cx + x, y + h, cz + .25), V(cx + x, y + h, cz + 1.9), .02, '#e0a51c'); } }
   const sy = V(cx + 7.81, 0, cz + 7.81), bd = V(.55, 0, .835); put('grua_base', sy.x + bd.x * 1.55, G, sy.z + bd.z * 1.55, Math.atan2(-bd.z, bd.x)); put('grua_torre', sy.x, G + 1.5, sy.z, PI * .75);
   // tramo colgado de la pluma: se mece un poco
-  const hang = new THREE.Group(), S2 = new Steel(M), tipY = G + 1.5 + U.tip[1]; hang.position.set(cx, tipY, cz); root.add(hang); mast(S2, V(0, 10.9 - tipY, 0), [[0, 2.46], [2.5, 2.26], [5, 2.06]], l => l ? WHITE : RED); const hk = 18.4 - tipY; for (const a of [-2.05, 2.05]) for (const b of [-2.05, 2.05]) S2.rod(V(0, hk - .85, 0), V(a, 15.9 - tipY, b), .016, '#4a4f55'); for (const d of [-.09, .09]) S2.rod(V(d, hk + .1, 0), V(d, -.2, 0), .011, '#4a4f55'); S2.build(hang); { const b = { grua_gancho: [[at(0, hk, 0, .4)]] }; flush(hang, b); }
+  const hang = new THREE.Group(), S2 = new Steel(M), tipY = G + 1.5 + U.tip[1]; hang.position.set(cx, tipY, cz); root.add(hang); mast(S2, V(0, 10.9 - tipY, 0), [[0, 2.46], [2.5, 2.26], [5, 2.06]], l => l ? WHITE : RED); const hk = 18.4 - tipY; for (const a of [-2.05, 2.05]) for (const b of [-2.05, 2.05]) S2.rod(V(0, hk - .85, 0), V(a, 15.9 - tipY, b), .016, '#4a4f55'); for (const d of [-.09, .09]) S2.rod(V(d, hk + .1, 0), V(d, -.2, 0), .011, '#4a4f55'); S2.build(hang); { const b = { grua_gancho: [[at(0, hk, 0, .4)]] }; later(() => flush(hang, b)); }
   car('pickup', 577, G, -41, .32); for (let i = 0; i < 5; i++) put('cono', 566 + i * 4.2, G, 1.5);
 
   /* ---------- sitio de telecomunicaciones ---------- */
@@ -153,7 +155,7 @@ export async function buildWorld(assets, U, tier, rest) {
   S.lattice(V(FAR.x, farY - .3, FAR.z), [[0, 2], [5, 1.7], [10, 1.4], [15, 1.1], [20, .85], [25, .7], [28, .6]], .2, .1, band(28, 4)); const back = Math.atan2(-flat.x, -flat.z), to = V(FAR.x + Math.sin(back) * 2, farTop.y, FAR.z + Math.cos(back) * 2); put('parabola', FAR.x + Math.sin(back) * 1.1, farTop.y, FAR.z + Math.cos(back) * 1.1, back, 1.8);
   for (let i = 0; i < 4; i++) put('gabinete', TT.x - 6.2 + i * 1.35, TT.y + .22, TT.z + 5.6, 0, 1.25); put('planta', TT.x + 5.8, TT.y + .22, TT.z - 5.8, .0); put('bastidor', TT.x - 4.2, TT.y + .22, TT.z + 3.9, 0); S.rod(V(TT.x, ty + Ht, TT.z), V(TT.x, ty + Ht + 3.4, TT.z), .025); U.beacons.push(V(TT.x + .55, ty + Ht + .35, TT.z + .55), V(farTop.x, farTop.y + 2.6, farTop.z), V(TT.x - face0(23) - .1, ty + 23, TT.z + face0(23) + .1)); S.rod(V(TT.x + .55, ty + Ht, TT.z + .55), V(TT.x + .55, ty + Ht + .25, TT.z + .55), .04);
 
-  const zones = {}; for (const k in bags) { zones[k] = new THREE.Group(); zones[k].isWorld = true; root.add(zones[k]); await rest(); flush(zones[k], bags[k], true, k === 'pue2'); } await rest(); S.build(root); W.build(root); contact(under, root);
+  const zones = {}; for (const k in bags) { zones[k] = new THREE.Group(); zones[k].isWorld = true; root.add(zones[k]); const make = () => flush(zones[k], bags[k], true, k === 'pue2'); if (k === 'sub' || k === 'bosque') { await rest(); make(); } else later(make); } await rest(); S.build(root); W.build(root); contact(under, root);
   // cada zona solo se dibuja en los tramos donde se puede ver
   const zone = u => { zones.sub.visible = u < 2.3; zones.pue.visible = u > 1.95; if (zones.pue2) zones.pue2.visible = u > 1.95; zones.tel.visible = u > 2.4; };
 
@@ -163,7 +165,7 @@ export async function buildWorld(assets, U, tier, rest) {
     bolsa: { bone: 'Bip01_R_Hand', make: () => { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#d9dde2', roughness: .6 }), q = new THREE.Mesh(new THREE.BoxGeometry(24, 13, 26), m); q.castShadow = true; q.position.set(30, 0, 0); g.add(q); for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.TorusGeometry(7, .5, 5, 12, Math.PI), m); a.rotation.set(H, 0, -H); a.position.set(18, s * 5, 0); g.add(a); } return g; } }, tablilla: { bone: 'Bip01_L_Hand', make: () => { const g = new THREE.Group(); P.tablilla.forEach(q => { const m = new THREE.Mesh(q.geometry, M[q.material]); m.applyMatrix4(q.matrix); g.add(m); }); g.scale.setScalar(100); g.rotation.set(...U.board.r); g.position.set(...U.board.p); g.traverse(o => o.castShadow = true); return g; } } }), C = crew.add, bucket = V(px - 1.7, 0, 4.95);
   C({ who: 'ingeniera', clip: 'revisa', x: -7.2, y: g0, z: 13.4, ry: -1.9, hold: 'tablilla', t: 2 }); C({ who: 'obrero', clip: 'senala', x: -8.7, y: g0, z: 12.7, ry: 1, t: 4 }); C({ who: 'electricista', clip: 'trabaja', x: 6.1, y: g0, z: 7, ry: H, t: 1 }); C({ who: 'obrero', clip: 'camina', x: 0, y: g0, z: 16, walk: [[-12, 14.6], [14, 14.6], [15.4, 15.4], [14, 16.2], [-12, 16.2], [-13.4, 15.4]], t: 4 }); C({ who: 'electricista', clip: 'camina', x: 0, y: g0, z: -1, walk: [[14, .4], [-6, .4], [-7.6, -.9], [-6, -2.2], [14, -2.2], [15.6, -.9]], t: 1 });
   { const h = (a, b) => height(a, b); C({ who: 'obrero', clip: 'habla', x: 146.2, y: h(146.2, 7.4), z: 7.4, ry: -1.1, t: 3 }); C({ who: 'electricista', clip: 'escucha', x: 144.9, y: h(144.9, 8.1), z: 8.1, ry: 1.9, t: 7 }); C({ who: 'ingeniera', clip: 'mira', x: 144.8, y: h(144.8, 6), z: 6, ry: .8, t: 1 }); }
-  const b2 = U.bucket, ang = 1.27; C({ who: 'electricista', clip: 'trabaja', x: bucket.x + Math.cos(ang) * b2[0], y: G + 1.11 + b2[2], z: bucket.z - Math.sin(ang) * b2[0], ry: PI - .3, t: 5 }); C({ who: 'obrero', clip: 'senala', x: px - 5.2, y: G + .06, z: 6.6, ry: 2.3, t: 9 }); C({ who: 'ingeniera', clip: 'revisa', x: px - 6.6, y: G + .06, z: 6, ry: 1.9, hold: 'tablilla', t: 6 }); const traffic = makeTraffic(P, M, root, U.view, { x0: 590, x1: 335, y: G + .06, z: 9, speed: 10.5, paint: '#8c2f2a' });
+  const b2 = U.bucket, ang = 1.27; C({ who: 'electricista', clip: 'trabaja', x: bucket.x + Math.cos(ang) * b2[0], y: G + 1.11 + b2[2], z: bucket.z - Math.sin(ang) * b2[0], ry: PI - .3, t: 5 }); C({ who: 'obrero', clip: 'senala', x: px - 5.2, y: G + .06, z: 6.6, ry: 2.3, t: 9 }); C({ who: 'ingeniera', clip: 'revisa', x: px - 6.6, y: G + .06, z: 6, ry: 1.9, hold: 'tablilla', t: 6 }); let traffic = null; later(() => { traffic = makeTraffic(P, M, root, U.view, { x0: 590, x1: 335, y: G + .06, z: 9, speed: 10.5, paint: '#8c2f2a' }); });
   { const g = new THREE.Group(), c = (r, h, y, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12).translate(0, y + h / 2, 0), m); q.castShadow = true; g.add(q); }; c(.0034, .165, 0, M.cromo); c(.0105, .014, .158, M.negro); c(.0148, .098, .170, M.amarillo); c(.0158, .02, .196, M.negro); c(.0128, .012, .266, M.negro); g.traverse(o => { o.userData.noMirror = true; }); root.add(g); C(METER(mx, mz, g)); }
   /* vecinos: van por la acera, conversan frente a las casas y compran en la pulpería */
   { const v = (who, shirt, pants, o) => { const skin = { obrero: '#8a5a3c', electricista: '#4a2c1e', ingeniera: '#b98262' }[who]; C({ who, y: G + .2, dress: { shirt, pants, skin, hair: who === 'ingeniera' ? '#1d120c' : '', band: o.band, long: o.long }, ...o }); }, lap = (a, b, z, w = .42) => [[a, z - w], [b, z - w], [b + .8, z], [b, z + w], [a, z + w], [a - .8, z]], J = '#2f466e', K2 = '#4b4438', N = '#1f242c';
@@ -183,6 +185,6 @@ export async function buildWorld(assets, U, tier, rest) {
     [1.3, 2.75, makePollen(root, clock, { at: [146, 3.4, 20], size: [46, 6.4, 30], n: Math.round(240 * few), sun: U.sunDir })]];
   const sparks = (u, still) => { for (const [a, b, o] of bits) o.visible = !still && u > a && u < b; };
 
-  const cars = (u, dt) => traffic(u, dt), wind = t => { hang.rotation.set(Math.sin(t * .62) * .012, Math.sin(t * .31) * .1, Math.sin(t * .5 + 1) * .012); };
-  return { root, P, sparks, read, crew, wind, zone, drive, cars, M, link: { from, to } };
+  const cars = (u, dt) => traffic?.(u, dt), full = assets.kit2.then(k => Object.assign(P, k)), more = async idle => { await full; for (const f of soon) { await idle(); f(); } }, wind = t => { hang.rotation.set(Math.sin(t * .62) * .012, Math.sin(t * .31) * .1, Math.sin(t * .5 + 1) * .012); };
+  full.catch(() => {}); return { root, P, full, more, sparks, read, crew, wind, zone, drive, cars, M, link: { from, to } };
 }

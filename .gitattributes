@@ -2,3 +2,5 @@
 *.bat text eol=crlf
 *.webp binary
 *.woff2 binary
+*.avif binary
+*.bin binary

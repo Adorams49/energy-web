@@ -13,8 +13,8 @@ export async function pull(url) {
 }
 
 /** { nombre: [{ geometry, matrix, material, levels }] }; `errors` dice cuántos metros se aparta cada nivel del original */
-export async function openKit(url) {
-  const [b] = await Promise.all([pull(url), MeshoptDecoder.ready]), head = new DataView(b.buffer).getUint32(0, true), K = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + head))), base = 4 + head, P = {}, cut = ([o, n]) => b.subarray(base + o, base + o + n);
+export async function openKit(b) {
+  await MeshoptDecoder.ready; const head = new DataView(b.buffer).getUint32(0, true), K = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + head))), base = 4 + head, P = {}, cut = ([o, n]) => b.subarray(base + o, base + o + n);
   const verts = (Type, at, n, size) => { const u = new Uint8Array(n * size); MeshoptDecoder.decodeVertexBuffer(u, n, size, cut(at)); return new Type(u.buffer); };
   for (const name in K) {
     const { s, o, e, p } = K[name], S = s * 65535, matrix = new THREE.Matrix4().makeScale(S, S, S).setPosition(...o); P[name] = p.map(q => {

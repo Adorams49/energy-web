@@ -33,14 +33,16 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 | `assets/css/style.css` | Estilos. |
 | `assets/img/` | Fotos y logos. Las fotos se preparan con `tools/photos.py`. |
 | `src/main.js` | Menú, recorrido, buscador y galería. |
-| `src/main.js`, `STAY` y `GO` | Segundos de lectura en cada parada y de viaje entre paradas. |
+| `src/engine.js`, `STAY` y `GO` | Segundos de lectura en cada parada y de viaje entre paradas. |
+| `src/engine.js`, `src/view.js` | El 3D corre en un hilo aparte (*Web Worker*) para que la página no se trabe. `engine.js` recibe los mensajes de `main.js` y lleva el recorrido; `view.js` guarda las medidas de la página. |
 | `src/line.js` | El 3D: cámara (`SHOTS`), hora del día (`DAY`), luces y nivel de calidad según el equipo. |
 | `src/world.js`, `src/land.js`, `src/people.js`, `src/cars.js` | Qué hay en la escena y dónde: equipos, pueblo, paisaje, cuadrillas y vehículos. |
-| `src/minis.js` | Escenas en miniatura que salen al bajar (cuadrilla, torres, medidor, barrio). Usan los modelos del recorrido, sin descargar nada más. |
+| `src/minis.js` | Escenas en miniatura que salen al bajar. Las anchas unen una sección con la siguiente (`.bridge` en `style.css` tiene el degradado de cada una). Usan los modelos del recorrido, sin descargar nada más. |
 | `src/sparks.js` | Partículas: chispas del liniero y la soldadura, arcos del transformador, ondas de la torre y polen. |
 | `src/town.js` | Alumbrado del pueblo y de la obra: faroles, porches y focos, y a qué hora enciende cada uno. |
 | `src/post.js`, `src/sky.js`, `src/materials.js`, `src/kit.js` | Rebote de luz, sombras de contacto, bloom, luz volumétrica, color, cielo, materiales PBR y piezas de acero. |
 | `assets/3d/` | Modelos (`kit.bin`), obreros (`obreros.bin`) y texturas: `tex/` para tarjeta dedicada, `m/` para gráfica integrada y celular. |
+| `tools/paquetes.mjs`, `tools/carteles.mjs`, `tools/portada.mjs` | Preparan lo que se descarga: paquetes de modelos y texturas, imagen fija de cada escena y portada en AVIF. |
 | `tools/blender/`, `tools/textures.py`, `tools/nubes.html`, `tools/texturas.mjs`, `tools/aligerar.mjs` | Con esto se generan los modelos y texturas de `assets/3d/`. |
 
 **No edites a mano** `index.html`, `404.html`, `servicios/`, `assets/js/`, `sitemap.xml`, `robots.txt` ni las redirecciones: los escribe `build.bat`. GitHub no compila `src/*.js`, así que después de cambiarlos hay que incluir `assets/js/` en el commit.
@@ -68,7 +70,10 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 - **Sombras:** la rejilla tiene tamaño fijo (`lens2`, en `src/line.js`). Si cambia de tamaño al avanzar, las sombras parpadean.
 - **Tarjeta gráfica:** la página pide la tarjeta dedicada y ajusta la calidad a la que el navegador le entrega. En Windows, Chrome ignora esa petición y decide el sistema: para usar la dedicada hay que ir a **Configuración → Sistema → Pantalla → Gráficos**, elegir Chrome, marcar **Alto rendimiento** y reiniciarlo. Sin aceleración gráfica se muestra la versión en texto, sin descargar el 3D.
 - **Calidad:** hay tres niveles (tarjeta dedicada, gráfica integrada y celular). Si el equipo no alcanza, baja la resolución y luego apaga reflejos y zacate.
-- **Portada fija:** `assets/img/portada.webp` y `portada-v.webp` se ven mientras carga el 3D. Si cambia la primera toma, hay que capturarlas de nuevo.
+- **Portada fija:** `assets/img/portada.webp` y `portada-v.webp` se ven mientras carga el 3D. Si cambia la primera toma, hay que capturarlas de nuevo y correr `node tools/portada.mjs`.
+- **Imagen fija de cada escena:** `assets/img/3d/`. Se ve al instante y el 3D la reemplaza cuando está listo; si el equipo no puede con el 3D, se queda. Si cambia una escena en `src/minis.js`: `node tools/carteles.mjs` con `preview.bat` abierto.
+- **Paquetes:** la página baja `kit-1.bin` y `tex-1.bin` (primera toma) y luego `kit-2.bin` y `tex-2.bin` (pueblo, obra y torre). Salen de `kit.bin` y de las imágenes sueltas con `node tools/paquetes.mjs`: hay que correrlo si cambia un modelo o una textura.
+- **Sin tirones:** lo pesado se hace con la cámara detenida en una parada o cuando la persona deja de bajar (`calm`, en `src/engine.js`).
 
 ## Créditos
 
