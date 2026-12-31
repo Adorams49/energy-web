@@ -6,7 +6,7 @@ Es un sitio estático (HTML, CSS y JavaScript) con una escena en 3D hecha con [t
 
 ## Qué tiene la página
 
-- **Recorrido por la línea eléctrica:** una maqueta en 3D que avanza con el scroll, de la subestación de 138 kV al medidor de 240 V, la obra civil y la torre de telecomunicaciones. Empieza de día y termina de noche.
+- **Recorrido por la línea eléctrica:** una escena 3D realista que avanza con el scroll, de la subestación de 138 kV al medidor de 240 V, la obra civil y la torre de telecomunicaciones. Empieza de día y termina de noche.
 - **Especialidades**, cada una con su página en `servicios/`.
 - **Buscador** de equipos, marcas y trabajos.
 - **Fotos de campo, nosotros, valores y contacto.**
@@ -33,7 +33,11 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 | `assets/css/style.css` | Estilos. |
 | `assets/img/` | Fotos y logos. Las fotos se preparan con `tools/photos.py`. |
 | `src/main.js` | Menú, recorrido, buscador y galería. |
-| `src/line.js`, `src/world.js`, `src/kit.js` | El 3D: cámara y hora del día, la maqueta, y las piezas básicas. |
+| `src/line.js` | El 3D: cámara (`SHOTS`), hora del día (`DAY`), luces y nivel de calidad según el equipo. |
+| `src/world.js`, `src/land.js`, `src/people.js` | Qué hay en la escena y dónde: equipos, pueblo, paisaje y cuadrillas. |
+| `src/post.js`, `src/sky.js`, `src/materials.js`, `src/kit.js` | Bloom, luz volumétrica, color, cielo, materiales PBR y piezas de acero. |
+| `assets/3d/` | Modelos, obreros, plantas y texturas. |
+| `tools/blender/`, `tools/textures.py` | Con esto se generan los modelos y texturas de `assets/3d/`. |
 
 **No edites a mano** `index.html`, `404.html`, `servicios/`, `assets/js/`, `sitemap.xml`, `robots.txt` ni las redirecciones: los escribe `build.bat`. GitHub no compila `src/*.js`, así que después de cambiarlos hay que incluir `assets/js/` en el commit.
 
@@ -43,6 +47,16 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 2. En el DNS del dominio: cuatro registros `A` para `@` con `185.199.108.153`, `185.199.109.153`, `185.199.110.153` y `185.199.111.153`, y un `CNAME` para `www` hacia `adorams49.github.io`. Hay que quitar los registros `A` anteriores de `@` y `www`, y **no tocar los `MX`** si el dominio tiene correo.
 3. Cuando GitHub lo permita, activar **Enforce HTTPS**.
 
+## El 3D
+
+- **Modelos:** transformadores, interruptores, postes, medidor, grúa, camión canasta, casas, edificios y torre se modelan en Blender con los archivos de `tools/blender/` (`python kit.py kit.glb`, con el módulo `bpy`) y se comprimen con `gltf-transform meshopt`.
+- **Obreros:** tienen esqueleto y diez animaciones (`people.py`).
+- **Plantas:** modelos fotorrealistas convertidos en láminas con relieve desde cuatro ángulos (`trees.py`), para dibujar miles.
+- **Calidad:** hay tres niveles (tarjeta dedicada, gráfica integrada y celular). Si el equipo no alcanza, baja la resolución y luego apaga reflejos y zacate.
+- **Portada fija:** `assets/img/portada.webp` y `portada-v.webp` se ven mientras carga el 3D. Si cambia la primera toma, hay que capturarlas de nuevo.
+
 ## Créditos
 
-three.js (MIT) y la fuente Saira (OFL).
+Desarrollado por **Ari Ramos**.
+
+three.js (MIT) y la fuente Saira (OFL). Obreros y animaciones: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT). Texturas y plantas: [Poly Haven](https://polyhaven.com) (CC0). Interacciones inspiradas en [Magic UI](https://magicui.design) (MIT). Los avisos de licencia están en [LICENCIAS.md](LICENCIAS.md).

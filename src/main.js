@@ -29,7 +29,7 @@ if (trip) {
     uni.style.setProperty('--run', clamp((p - 1) / (N - 1), 0, 1));
     pin.classList.toggle('is-night', p > 3.52);
     // el voltaje baja por pasos reales: 138 kV, 69 kV, 13.8 kV y 240 V
-    volts.classList.toggle('is-on', p > .63 && p < 4.37);
+    volts.classList.toggle('is-on', p > .63 && p < 4.37 && Math.abs(p - 3.52) > .13);
     const i = clamp(Math.floor(p), 1, 3), t = clamp((p - i - .3) / .4, 0, 1), v = V[i] * Math.pow(V[i + 1] / V[i], t), kv = v >= 1000;
     num.textContent = kv ? (v >= 1e5 || Math.abs(v - 69000) < 1 ? Math.round(v / 1000) : (v / 1000).toFixed(1)) : Math.round(v / 10) * 10; unit.textContent = kv ? 'kV' : 'V';
   };
@@ -42,9 +42,13 @@ if (trip) {
       requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016); last = ms;
       const goal = at(); p = still ? goal : Math.abs(goal - p) < .0004 ? goal : p + (goal - p) * (1 - Math.exp(-dt * 7)); 
       const r = trip.getBoundingClientRect(), seen = r.bottom > 0; nav.classList.toggle('is-over', r.bottom > innerHeight - 40); if (!seen || !line) return;
-      ui(p); line.draw(p, ms / 1000, dt); if (!document.hidden) line.pace(dt); if (p > 3.4 && p < 4.6 && (tick += dt) > 1.5) { tick = 0; line.read(); }
+      ui(p); line.draw(window.__shot ?? p, ms / 1000, dt); if (!document.hidden) line.pace(dt); if (p > 3.4 && p < 4.6 && (tick += dt) > 1.5) { tick = 0; line.read(); }
     };
-    import('./line.js').then(async m => { line = m.startLine($('#gl'), still); await line.compile(); for (const v of [6, 4.5, p]) line.draw(v, 0, .016); pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { jump: v => { scrollTo(0, trip.offsetTop + (trip.offsetHeight - innerHeight) * v / N); p = v; } }; })
+    const bar = $('#load');
+    import('./line.js').then(async m => {
+      line = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v)); await line.compile(); for (const v of [6, 5.6, 5.3, 5, 4.6, 4.4, 4, 3.7, 3.4, 3, 2.6, 2, 1.5, 1, 0, p, p]) { line.draw(v, 0, .016); await new Promise(r => setTimeout(r)); }
+      pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, jump: v => { scrollTo(0, trip.offsetTop + (trip.offsetHeight - innerHeight) * v / N); p = v; } };
+    })
       .catch(e => { console.error(e); flat(); });
   }
   if (root.classList.contains('no-gl')) nav.classList.remove('is-over');
@@ -54,13 +58,23 @@ if (trip) {
 const areas = $$('.area');
 areas.forEach(a => ['pointerenter', 'focusin'].forEach(ev => a.addEventListener(ev, () => areas.forEach(b => b.classList.toggle('is-on', b === a)))));
 
+/* ---------- frase que se enciende al bajar (idea de Text Reveal, de Magic UI) ---------- */
+const say = $('#say');
+if (say && !still) {
+  const words = say.textContent.trim().split(/\s+/); say.setAttribute('aria-label', words.join(' ')); say.innerHTML = words.map(w => `<i aria-hidden="true">${w}</i>`).join(' '); const it = $$('i', say);
+  const lit = () => { const r = say.getBoundingClientRect(), t = clamp((innerHeight * .86 - r.top) / (innerHeight * .5 + r.height * .5), 0, 1) * (it.length + 1); it.forEach((w, i) => w.style.setProperty('--o', clamp(t - i, 0, 1).toFixed(2))); };
+  addEventListener('scroll', lit, { passive: true }); addEventListener('resize', lit); lit();
+}
+
+/* ---------- luz que sigue al cursor (idea de Magic Card, de Magic UI) ---------- */
+if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { const c = e.target.closest?.('.glow'); if (c) { const r = c.getBoundingClientRect(); c.style.setProperty('--x', e.clientX - r.left + 'px'); c.style.setProperty('--y', e.clientY - r.top + 'px'); } }, { passive: true });
+
 /* ---------- buscador ---------- */
 const q = $('#q');
 if (q) {
   const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   const data = JSON.parse($('#index').textContent).map(r => ({ t: r[0], m: r[1], g: r[2], u: r[3], k: plain([r[0], ...r[1], r[2]].join(' ')) }));
-  const tel = $('.nav__cta'), call = `<a href="${tel.getAttribute('href')}">${tel.textContent}</a>`;
-  const found = $('#found'), hits = $('#hits'), chips = $$('[data-q]'), few = [2, 13, 19, 25, 30, 38];
+  const tel = $('.nav__cta'), call = `<a href="${tel.getAttribute('href')}">${tel.textContent}</a>`, found = $('#found'), hits = $('#hits'), more = $('#more'), chips = $$('[data-q]'), few = [2, 13, 19, 25, 30, 38, 42, 47, 53]; let all = false;
   // resalta sin alterar acentos: compara letra por letra ya sin tildes
   const mark = (s, words) => {
     const k = [...s].map(plain).map(c => c || ' '), flat = k.map(c => c[0]).join(''), on = new Array(k.length).fill(false); let out = '', open = false;
@@ -68,21 +82,35 @@ if (q) {
     [...s].forEach((c, i) => { if (on[i] !== open) { out += on[i] ? '<mark>' : '</mark>'; open = on[i]; } out += esc(c); }); return out + (open ? '</mark>' : '');
   };
   const run = () => {
-    const words = plain(q.value).split(/\s+/).filter(Boolean), list = words.length ? data.filter(d => words.every(w => d.k.includes(w))) : few.map(i => data[i]).filter(Boolean);
+    const words = plain(q.value).split(/\s+/).filter(Boolean), list = words.length ? data.filter(d => words.every(w => d.k.includes(w))) : few.map(i => data[i]).filter(Boolean), cap = all ? list.length : 9;
     chips.forEach(c => c.setAttribute('aria-pressed', plain(c.dataset.q) === plain(q.value.trim())));
-    found.innerHTML = !words.length ? 'Algunos de nuestros trabajos:' : list.length ? `Sí. ${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}:` : 'No aparece en la lista. Llámenos y le decimos si lo hacemos: ' + call + '.';
-    hits.innerHTML = list.slice(0, 40).map(d => `<li><a href="servicios/${d.u}"><strong>${mark(d.t, words)}</strong>${d.m.length ? `<span>${mark(d.m.join(', '), words)}</span>` : ''}<small>${esc(d.g)}</small></a></li>`).join('');
-    hits.scrollTop = 0;
+    found.innerHTML = !words.length ? 'Algunos de nuestros trabajos' : list.length ? `Sí. ${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}` : 'No aparece en la lista. Llámenos y le decimos si lo hacemos: ' + call + '.';
+    // con pocos resultados se completan con trabajos de la misma área
+    const near = words.length && list.length && list.length < 8 ? data.filter(d => !list.includes(d) && list.some(l => l.u === d.u)).slice(0, 8 - list.length) : [];
+    hits.innerHTML = [...list.slice(0, cap), ...near].map(d => `<li${near.includes(d) ? ' class="is-near"' : ''}><a class="glow" href="servicios/${d.u}"><strong>${mark(d.t, near.includes(d) ? [] : words)}</strong>${d.m.length ? `<span>${mark(d.m.join(', '), near.includes(d) ? [] : words)}</span>` : ''}<small>${esc(d.g)}</small></a></li>`).join('')
+      + (words.length && list.length && list.length < 9 ? `<li class="hits__call"><p>¿Necesita algo más específico?</p>${call}</li>` : '');
+    more.hidden = list.length <= cap;
   };
-  q.addEventListener('input', run);
-  chips.forEach(c => c.addEventListener('click', () => { q.value = plain(q.value) === plain(c.dataset.q) ? '' : c.dataset.q; run(); }));
+  q.addEventListener('input', () => { all = false; run(); }); more.addEventListener('click', () => { all = true; run(); });
+  chips.forEach(c => c.addEventListener('click', () => { q.value = plain(q.value) === plain(c.dataset.q) ? '' : c.dataset.q; all = false; run(); }));
   run();
 }
 
-/* ---------- fotos ---------- */
-const work = $('#work');
-if (work) {
-  const btns = $$('[data-move]'), ends = () => { btns[0].disabled = work.scrollLeft < 8; btns[1].disabled = work.scrollLeft > work.scrollWidth - work.clientWidth - 8; };
-  btns.forEach(b => b.addEventListener('click', () => work.scrollBy({ left: b.dataset.move * work.clientWidth * .7, behavior: still ? 'auto' : 'smooth' })));
-  work.addEventListener('scroll', ends, { passive: true }); addEventListener('resize', ends); ends();
+/* ---------- fotos: miniaturas, flechas, teclado, arrastre o toque a cada lado ---------- */
+const stage = $('#stage');
+if (stage) {
+  const figs = $$('figure', stage), thumbs = $$('#thumbs button'), T = $('#capT'), L = $('#capL'), n = figs.length; let now = 0, z = 1;
+  const show = (i, dir) => {
+    i = (i + n) % n; const f = figs[i]; if (i !== now) { dir ??= i > now ? 1 : -1; f.style.zIndex = ++z; f.classList.remove('from-l', 'from-r', 'is-on'); void f.offsetWidth; f.classList.add('is-on', dir > 0 ? 'from-r' : 'from-l'); const old = figs[now]; setTimeout(() => { if (figs[now] !== old) old.classList.remove('is-on', 'from-l', 'from-r'); }, still ? 0 : 620); }
+    now = i; T.textContent = f.dataset.title; L.textContent = f.dataset.label; L.href = f.dataset.url; thumbs.forEach((b, k) => k === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+    const b = thumbs[i], box = b.parentElement; if (box.scrollWidth > box.clientWidth) box.scrollTo({ left: b.offsetLeft - box.clientWidth / 2 + b.offsetWidth / 2, behavior: still ? 'auto' : 'smooth' });
+    [1, n - 1].forEach(k => { const im = $('img', figs[(i + k) % n]); im.loading = 'eager'; });
+  };
+  $$('[data-move]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); show(now + +b.dataset.move, +b.dataset.move); }));
+  thumbs.forEach(b => b.addEventListener('click', () => show(+b.dataset.i)));
+  stage.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); show(now + d, d); } });
+  let x0 = null, dx = 0; const side = e => { const r = stage.getBoundingClientRect(); return e.clientX - r.left < r.width / 2 ? -1 : 1; };
+  stage.addEventListener('pointerdown', e => { if (e.target.closest('a, button') || e.button) return; x0 = e.clientX; dx = 0; }); addEventListener('pointermove', e => { if (x0 !== null) { dx = e.clientX - x0; figs[now].style.setProperty('--drag', clamp(dx, -120, 120) * .5 + 'px'); } else if (e.pointerType === 'mouse' && stage.contains(e.target)) stage.dataset.side = side(e); }, { passive: true });
+  const end = e => { if (x0 === null) return; const d = dx; x0 = null; figs[now].style.removeProperty('--drag'); if (e.type === 'pointercancel') return; if (Math.abs(d) > 45) show(now + (d < 0 ? 1 : -1), d < 0 ? 1 : -1); else if (Math.abs(d) < 6 && e.pointerType === 'mouse') { const s = side(e); show(now + s, s); } };
+  addEventListener('pointerup', end); addEventListener('pointercancel', end); stage.addEventListener('dragstart', e => e.preventDefault()); show(0);
 }

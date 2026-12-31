@@ -34,8 +34,8 @@
       {
         "id": "radiobases",
         "name": "Radiobases (BTS, Nodo B)",
-        "photo": "tablero-dc",
-        "alt": "Manos de un técnico conectando interruptores etiquetados dentro de un gabinete",
+        "photo": "gabinetes-losa",
+        "alt": "Técnico con casco y chaleco instalando gabinetes de radiobase",
         "items": [
           { "t": "Instalación, comisionamiento y mantenimiento de radiobases", "m": ["APM 200", "APM 30H", "RBS 2106", "RBS 2106i", "RBS 2106 V3", "RBS 2111", "RBS 2206", "RBS 2207", "RBS 2308", "RBS 2309", "RBS 3106", "RBS 3518"] },
           { "t": "Instalación de Nodo B WCDMA Huawei", "m": ["DBS3800"] },
@@ -71,6 +71,8 @@
       {
         "id": "energia-dc",
         "name": "Energía de corriente directa (DC)",
+        "photo": "tablero-dc",
+        "alt": "Manos de un técnico conectando interruptores etiquetados dentro de un gabinete",
         "items": [
           { "t": "Instalación y mantenimiento de rectificadores Eltek", "m": ["Flatpack", "Valere"] }
         ]

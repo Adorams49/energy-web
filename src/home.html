@@ -1,5 +1,6 @@
 <section class="trip" id="inicio" aria-label="Recorrido por la línea eléctrica">
   <div class="trip__pin">
+    <picture class="trip__still" aria-hidden="true"><source media="(max-aspect-ratio: 95/100)" srcset="assets/img/portada-v.webp"><img src="assets/img/portada.webp" alt="" width="1920" height="1080" fetchpriority="high"></picture>
     <canvas id="gl" aria-hidden="true"></canvas>
     <div class="trip__shade" aria-hidden="true"></div>
     <div class="trip__stops">
@@ -40,8 +41,9 @@
       </article>
     </div>
     <p class="volts" id="volts" aria-hidden="true"><b>138</b><span>kV</span></p>
+    <i class="load" id="load" aria-hidden="true"></i>
     <nav class="uni" id="uni" aria-label="Paradas del recorrido">
-      <i class="uni__run"></i>
+      <i class="uni__run"><b></b></i>
       <button type="button" data-go="1"><svg viewBox="0 0 32 32"><circle cx="12" cy="16" r="7"/><circle cx="20" cy="16" r="7"/></svg><span>Subestación</span></button>
       <button type="button" data-go="2"><svg viewBox="0 0 32 32"><path d="M9 28 15 4h2l6 24M7 10h18M9 16h14M12.5 16l8 12M19.5 16l-8 12"/></svg><span>Transmisión</span></button>
       <button type="button" data-go="3"><svg viewBox="0 0 32 32"><path d="M16 3v26M6 9h20M8 14h16M7 9V6M16 9V6M25 9V6"/></svg><span>Distribución</span></button>
@@ -53,7 +55,7 @@
 </section>
 
 <section class="say">
-  <div class="wrap"><p>Personal altamente capacitado y calificado, preparado para asistirle con soluciones inmediatas y oportunas, en el menor tiempo posible.</p></div>
+  <div class="wrap"><p id="say">Personal altamente capacitado y calificado, preparado para asistirle con soluciones inmediatas y oportunas, en el menor tiempo posible.</p></div>
 </section>
 
 <section class="areas" id="servicios">
@@ -66,24 +68,31 @@
 </section>
 
 <section class="find" id="buscar">
-  <div class="wrap find__in">
-    <div class="find__ask">
+  <div class="wrap">
+    <div class="find__top">
       <h2>¿Lo hacemos? Búsquelo.</h2>
-      <p>Escriba un equipo, una marca o un trabajo.</p>
-      <label class="sr" for="q">Buscar equipo, marca o trabajo</label>
-      <input id="q" type="search" placeholder="Ej. fibra óptica" autocomplete="off" enterkeyhint="search">
-      <div class="find__brands" role="group" aria-label="Marcas con las que trabajamos">{{brands}}</div>
+      <div class="find__ask"><label for="q">Escriba un equipo, una marca o un trabajo</label>
+      <input id="q" type="search" placeholder="Ej. fibra óptica" autocomplete="off" enterkeyhint="search"></div>
     </div>
-    <div class="find__out"><p id="found" role="status"></p><ul id="hits"></ul></div>
+    <div class="find__brands" role="group" aria-label="Marcas con las que trabajamos">{{brands}}</div>
+    <p id="found" role="status"></p>
+    <ul id="hits"></ul>
+    <button class="btn btn--line find__more" id="more" type="button" hidden>Ver todos</button>
   </div>
   <script type="application/json" id="index">{{index}}</script>
 </section>
 
 <section class="work" id="trabajo">
-  <div class="wrap work__head"><h2>Trabajo en campo.</h2>
-    <div class="arrows"><button type="button" data-move="-1" aria-label="Fotos anteriores"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><button type="button" data-move="1" aria-label="Fotos siguientes"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button></div></div>
-  <div class="work__row" id="work" tabindex="0" role="group" aria-label="Fotos de trabajos de Energy">
+  <div class="wrap">
+    <h2>Trabajo en campo.</h2>
+    <div class="view" id="view" role="group" aria-roledescription="galería" aria-label="Fotos de trabajos de Energy">
+      <div class="view__stage" id="stage" tabindex="0" aria-label="Foto actual. Use las flechas del teclado para cambiar.">
 {{gallery}}
+        <div class="view__bar"><div class="view__cap" aria-live="polite"><strong id="capT"></strong><a id="capL" class="link" href="#"></a></div>
+        <div class="arrows"><button type="button" data-move="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button><button type="button" data-move="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button></div></div>
+      </div>
+      <div class="view__thumbs" id="thumbs">{{thumbs}}</div>
+    </div>
   </div>
 </section>
 
@@ -93,13 +102,13 @@
     <div class="about__trio">
       <div><h3>Misión</h3><p>Ofrecer el máximo grado de satisfacción a nuestros clientes y colaboradores, con una respuesta inmediata a sus necesidades específicas que exceda sus expectativas. Lo hacemos con personal altamente calificado y servicios integrales, en un ambiente donde se fomenta la iniciativa y la superación permanente, en beneficio recíproco del crecimiento profesional y personal.</p></div>
       <div><h3>Visión</h3><p>Consolidarnos como una empresa nacional e internacional proveedora de servicios integrales en telecomunicaciones, energía, obras civiles y afines, con soluciones concretas a las necesidades de nuestros clientes y un equipo que trabaja bajo metas y objetivos definidos en función de su máximo beneficio.</p></div>
-      <div><h3>Filosofía</h3><p>Proporcionar a nuestros clientes, oportunamente, un servicio confiable de primer nivel, a través del diagnóstico y la implementación de programas integrales para cada necesidad específica.</p></div>
+      <div><h3>Filosofía</h3><p>Proporcionar a nuestros clientes, oportunamente, un servicio confiable de primer nivel, a través del diagnóstico y la implementación de programas integrales para cada necesidad específica.</p><p>Nos guían la ética profesional y personal, la investigación y capacitación, la comunicación y el respeto, la seguridad jurídica y la mejora continua.</p></div>
     </div>
-    <div class="about__vals" id="valores">
-      <div class="about__lead"><h3>Valores corporativos</h3><p>Ética profesional y personal, investigación y capacitación, comunicación y respeto, seguridad jurídica y mejora continua.</p>
-        <details class="goals"><summary>Metas de la empresa</summary><ul>{{goals}}</ul></details></div>
-      <div class="vals">{{values}}</div>
+    <div class="vals" id="valores">
+      <h3 class="vals__t">Valores corporativos</h3>
+{{values}}
     </div>
+    <details class="goals"><summary>Metas de la empresa</summary><ol>{{goals}}</ol></details>
   </div>
 </section>
 

@@ -106,10 +106,15 @@ def contact():
 
 def footer(p):
     h = f"{p}index.html" if p else ""
-    return f"""<footer class="foot"><div class="wrap foot__in">
-  <img src="{p}assets/img/logo-white.svg" alt="Energy" width="134" height="24">
-  <nav aria-label="Pie de página">{"".join(f'<a href="{p}servicios/{s["id"]}.html">{esc(s["name"])}</a>' for s in SERVICES)}<a href="{h}#nosotros">Nosotros</a><a href="{h}#valores">Valores corporativos</a>{"".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(n)}</a>' for n, u in SITE["social"].items())}</nav>
-  <p>© {date.today().year} {esc(SITE['name'])} Todos los derechos reservados.</p>
+    cols = "".join(f'''<div><h2><a href="{p}servicios/{s["id"]}.html">{esc(s["name"])}</a></h2>{"".join(f'<a href="{p}servicios/{s["id"]}.html#{g["id"]}">{esc(g["name"])}</a>' for g in s["groups"])}</div>''' for s in SERVICES)
+    social = "".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(n)}</a>' for n, u in SITE["social"].items())
+    return f"""<footer class="foot"><div class="wrap">
+  <div class="foot__in">
+    <div class="foot__brand"><img src="{p}assets/img/logo-white.svg" alt="Energy" width="134" height="24"><p>{esc(SITE['slogan'])}.</p><a href="tel:{SITE['phone_intl']}">{SITE['phone']}</a><a href="mailto:{SITE['email']}">{SITE['email']}</a></div>
+    {cols}
+    <div><h2>Empresa</h2><a href="{h}#nosotros">Nosotros</a><a href="{h}#valores">Valores corporativos</a><a href="{h}#trabajo">Trabajo en campo</a><a href="{h}#contacto">Contacto</a>{social}</div>
+  </div>
+  <div class="foot__end"><p>© {date.today().year} {esc(SITE['name'])} Todos los derechos reservados.</p><p>Desarrollado por <strong>{esc(SITE['author'])}</strong></p></div>
 </div></footer>
 <script type="module" src="{p}assets/js/main.js?v={V}"></script>"""
 
@@ -132,6 +137,11 @@ def page(p, cls, head_, main, here=""):
 
 
 # ---------------------------------------------------------------- páginas
+def group_name(u):
+    sid, gid = u.split("/")
+    return next(g["name"] for s in SERVICES if s["id"] == sid for g in s["groups"] if g["id"] == gid)
+
+
 def home():
     areas = "\n".join(
         f"""      <article class="area{' is-on' if i == 0 else ''}">{img('', s['photo'], s['alt'], '(max-width: 800px) 92vw, 760px')}
@@ -141,9 +151,10 @@ def home():
         "phone": SITE["phone"], "phone_intl": SITE["phone_intl"], "areas": areas,
         "brands": "".join(f'<button type="button" data-q="{esc(b)}">{esc(b)}</button>' for b in SITE["brands"]),
         "index": json.dumps(index, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"),
-        "gallery": "\n".join(f'    <figure>{img("", n, alt, "(max-width: 800px) 84vw, 640px")}<figcaption>{esc(c)}</figcaption></figure>' for n, c, alt in SITE["gallery"]),
+        "gallery": "\n".join(f'        <figure class="{"is-on" if i == 0 else ""}" data-title="{esc(c)}" data-url="servicios/{u.replace("/", ".html#")}" data-label="Ver {esc(group_name(u)[0].lower() + group_name(u)[1:])}">{img("", n, alt, "(max-width: 900px) 92vw, 1100px", lazy=i > 0)}</figure>' for i, (n, c, alt, u) in enumerate(SITE["gallery"])),
+        "thumbs": "".join(f'<button type="button" data-i="{i}" aria-label="{esc(c)}"{" aria-current=true" if i == 0 else ""}><img src="assets/img/{n}-s.webp" alt="" width="160" height="120" loading="lazy" decoding="async"></button>' for i, (n, c, alt, u) in enumerate(SITE["gallery"])),
         "goals": "".join(f"<li>{esc(g)}</li>" for g in SITE["goals"]),
-        "values": "".join(f'<details name="valores"{" open" if i == 0 else ""}><summary>{esc(n)}</summary><p>{esc(t)}</p></details>' for i, (n, t) in enumerate(SITE["values"])),
+        "values": "\n".join(f'      <div class="glow"><h4>{esc(n)}</h4><p>{esc(t)}</p></div>' for n, t in SITE["values"]),
         "contact": contact(),
     }
     main = (ROOT / "src/home.html").read_text(encoding="utf-8")
@@ -161,10 +172,12 @@ def service(s):
     groups = ""
     for g in s["groups"]:
         items = "".join(f'<li>{esc(i["t"])}' + (f'<span class="tags">{"".join(f"<b>{esc(m)}</b>" for m in i["m"])}</span>' if i.get("m") else "") + "</li>" for i in g["items"])
-        photo = img(p, g["photo"], g["alt"], "(max-width: 900px) 92vw, 420px") if g.get("photo") else ""
+        few = len(g["items"]) <= 3
+        photo = img(p, g["photo"], g["alt"], "(max-width: 900px) 92vw, 60vw" if few else "(max-width: 900px) 92vw, 40vw") if g.get("photo") else ""
+        kind = "few" if few and photo else "many" if photo else "wide"
         lead = f'<p>{esc(g["lead"])}</p>' if g.get("lead") else ""
         groups += f"""
-  <section class="grp" id="{g['id']}"><div class="wrap grp__in"><div class="grp__head"><h2>{esc(g['name'])}</h2>{lead}{photo}</div><ul>{items}</ul></div></section>"""
+  <section class="grp grp--{kind}" id="{g['id']}"><div class="wrap grp__in">{photo if few else ""}<div class="grp__head"><h2>{esc(g['name'])}</h2>{lead}{"" if few else photo}{f"<ul>{items}</ul>" if kind == "few" else ""}</div>{"" if kind == "few" else f"<ul>{items}</ul>"}</div></section>"""
     jump = "".join(f'<a href="#{g["id"]}">{esc(g["name"])}</a>' for g in s["groups"])
     others = "".join(f'<a href="{o["id"]}.html"><strong>{esc(o["name"])}</strong><span>{esc(o["short"])}</span></a>' for o in SERVICES if o is not s)
     main = f"""<section class="top"><div class="wrap top__in">

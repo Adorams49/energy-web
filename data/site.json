@@ -8,18 +8,20 @@
   "email": "energy_hn@yahoo.com",
   "address": ["Residencial Jardines del Valle, I Etapa", "3 Calle, 1-2 Avenida, Casa #18", "San Pedro Sula, Honduras"],
   "map": "https://www.google.com/maps?q=Residencial+Jardines+del+Valle,+San+Pedro+Sula,+Honduras&hl=es&z=16",
-  "social": { "X (Twitter)": "https://x.com/energyhn" },
+  "social": {
+    "X (Twitter)": "https://x.com/energyhn"
+  },
   "gallery": [
-    ["torre-antenas", "Trabajo en altura sobre antenas", "Técnico con casco y arnés en lo alto de una torre con antenas, contra el cielo azul"],
-    ["gabinetes-losa", "Anclaje de gabinetes sobre losa", "Técnico con casco amarillo y chaleco junto a dos gabinetes blancos"],
-    ["poste-grua", "Instalación de postes con grúa", "Camión grúa con postes de concreto y una cuadrilla levantando uno"],
-    ["caja-torre", "Conexiones al pie de la torre", "Técnico de casco amarillo conectando cables en una caja, junto a una torre roja"],
-    ["tablero-dc", "Conexión de interruptores en gabinete", "Manos de un técnico conectando interruptores con cables rojos etiquetados"],
-    ["torre-noche", "Trabajo nocturno en el sistema radiante", "Tres técnicos trabajando de noche en los cables de una torre naranja"],
-    ["rack-fibra", "Equipo de transmisión con fibra óptica", "Interior de un gabinete con equipo de transmisión y cables de fibra"],
-    ["cuadrilla", "Preparación de equipo en sitio", "Dos técnicos con casco y chaleco preparando piezas en el suelo"],
-    ["liniero", "Trabajo sobre crucetas", "Liniero trabajando en las crucetas de un poste con aisladores"],
-    ["gabinetes-azotea", "Gabinetes en azotea", "Fila de gabinetes blancos y tubería metálica sobre una azotea"]
+    ["torre-antenas", "Trabajo en altura sobre antenas", "Técnico con casco y arnés en lo alto de una torre con antenas, contra el cielo azul", "telecomunicaciones/radiobases"],
+    ["gabinetes-losa", "Anclaje de gabinetes sobre losa", "Técnico con casco amarillo y chaleco junto a dos gabinetes blancos", "obra-civil/obra-gris"],
+    ["poste-grua", "Instalación de postes con grúa", "Camión grúa con postes de concreto y una cuadrilla levantando uno", "energia/lineas"],
+    ["caja-torre", "Conexiones al pie de la torre", "Técnico de casco amarillo conectando cables en una caja, junto a una torre roja", "telecomunicaciones/radiobases"],
+    ["tablero-dc", "Conexión de interruptores en gabinete", "Manos de un técnico conectando interruptores con cables rojos etiquetados", "telecomunicaciones/energia-dc"],
+    ["torre-noche", "Trabajo nocturno en el sistema radiante", "Tres técnicos trabajando de noche en los cables de una torre naranja", "telecomunicaciones/radiobases"],
+    ["rack-fibra", "Equipo de transmisión con fibra óptica", "Interior de un gabinete con equipo de transmisión y cables de fibra", "telecomunicaciones/fibra-optica"],
+    ["cuadrilla", "Preparación de equipo en sitio", "Dos técnicos con casco y chaleco preparando piezas en el suelo", "obra-civil/obra-gris"],
+    ["liniero", "Trabajo sobre crucetas", "Liniero trabajando en las crucetas de un poste con aisladores", "energia/lineas"],
+    ["gabinetes-azotea", "Gabinetes en azotea", "Fila de gabinetes blancos y tubería metálica sobre una azotea", "telecomunicaciones/microondas"]
   ],
   "brands": ["Ericsson", "Huawei", "NEC", "Ceragon", "Nera", "Radwin", "Eltek", "Schneider", "Landis+Gyr", "General Electric", "Nexus"],
   "values": [
@@ -35,15 +37,6 @@
     ["Probidad", "Cualidad que nos define como una organización íntegra y recta, que actúa bajo el principio de la buena fe."],
     ["Valor compartido", "Asumimos nuestros compromisos con responsabilidad e integridad, considerándolos como una oportunidad para la innovación de procesos y producto."]
   ],
-  "goals": [
-    "Administrar los recursos de manera eficiente.",
-    "Identificar atractivas oportunidades de mercado.",
-    "Desarrollar estrategias para capitalizar las oportunidades de mercado y reforzar las ventajas sostenibles ante la competencia.",
-    "Ejecutar eficazmente las estrategias planeadas.",
-    "Incrementar el valor económico de los negocios.",
-    "Detectar oportunidades de negocio, basadas en análisis de información estadística y estudios especiales.",
-    "Ser partícipes de las decisiones de negocio que toman nuestros clientes y acompañarlos en su crecimiento.",
-    "Implementar herramientas y procesos de gestión para enlazar las decisiones empresariales con las estrategias de negocio enfocadas en la creación de valor.",
-    "Combinar el conocimiento de nuestro capital humano con una fuerte especialización en consultoría y gestión de proyectos, que nos permite aportar un enfoque único e integrado."
-  ]
+  "goals": ["Administrar los recursos de manera eficiente.", "Identificar atractivas oportunidades de mercado.", "Desarrollar estrategias para capitalizar las oportunidades de mercado y reforzar las ventajas sostenibles ante la competencia.", "Ejecutar eficazmente las estrategias planeadas.", "Incrementar el valor económico de los negocios.", "Detectar oportunidades de negocio, basadas en análisis de información estadística y estudios especiales.", "Ser partícipes de las decisiones de negocio que toman nuestros clientes y acompañarlos en su crecimiento.", "Implementar herramientas y procesos de gestión para enlazar las decisiones empresariales con las estrategias de negocio enfocadas en la creación de valor.", "Combinar el conocimiento de nuestro capital humano con una fuerte especialización en consultoría y gestión de proyectos, que nos permite aportar un enfoque único e integrado."],
+  "author": "Ari Ramos"
 }
