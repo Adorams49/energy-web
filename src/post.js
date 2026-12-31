@@ -13,19 +13,26 @@ export function makePost(renderer, tier) {
   const half = rt(), blur = rt(), comp = rt(), N = tier.lite ? 5 : 6, down = [...Array(N)].map(() => rt()), up = [...Array(N - 1)].map(() => rt());
   const shared = { tDepth: val(scene.depthTexture), uPI: val(new THREE.Matrix4()), uVI: val(new THREE.Matrix4()) };
 
-  const light = pass({ ...shared, uRes: val(new THREE.Vector2()), uP: val(new THREE.Vector2()), uT: val(0), uAO: val(1), tShadow: val(null), uSM: val(new THREE.Matrix4()), uHas: val(0), uSunDir: val(new THREE.Vector3(0, 1, 0)), uSunCol: val(new THREE.Color()), uVol: val(.5), uFar: val(120), uLamp: val([...Array(LAMPS)].map(() => new THREE.Vector4())), uLampC: val([...Array(LAMPS)].map(() => new THREE.Vector3())) },
-    `precision highp sampler2DShadow; varying vec2 vUv; ${DEPTH} uniform mat4 uVI, uSM; uniform vec2 uRes, uP; uniform float uT, uAO, uVol, uFar, uHas; uniform sampler2DShadow tShadow; uniform vec3 uSunDir, uSunCol; uniform vec4 uLamp[ ${LAMPS} ]; uniform vec3 uLampC[ ${LAMPS} ];
+  const light = pass({ ...shared, tCol: val(scene.texture), uRes: val(new THREE.Vector2()), uP: val(new THREE.Vector2()), uSh: val(new THREE.Vector2()), uT: val(0), uAO: val(1), tShadow: val(null), uSM: val(new THREE.Matrix4()), uHas: val(0), uSunDir: val(new THREE.Vector3(0, 1, 0)), uSunCol: val(new THREE.Color()), uVol: val(.5), uFar: val(120), uLamp: val([...Array(LAMPS)].map(() => new THREE.Vector4())), uLampC: val([...Array(LAMPS)].map(() => new THREE.Vector3())) },
+    `precision highp sampler2DShadow; varying vec2 vUv; ${DEPTH} uniform mat4 uVI, uSM; uniform vec2 uRes, uP, uSh; uniform float uT, uAO, uVol, uFar, uHas; uniform sampler2D tCol; uniform sampler2DShadow tShadow; uniform vec3 uSunDir, uSunCol; uniform vec4 uLamp[ ${LAMPS} ]; uniform vec3 uLampC[ ${LAMPS} ];
     void main(){
       vec3 p = viewAt( vUv ); float n = ign( gl_FragCoord.xy ), z = -p.z; float ao = 1.;
       if( z < 380. ){ vec3 N = normalize( cross( dFdx( p ), dFdy( p ) ) ); float R = mix( .55, 2.6, smoothstep( 4., 90., z ) ), occ = 0.; vec2 s = R * uP / z * .5; s = min( s, vec2( .12 ) );
         for( int i = 0; i < ${tier.lite ? 6 : 11}; i ++ ){ float f = ( float( i ) + .5 ) / ${tier.lite ? '6.' : '11.'}, a = ( float( i ) + n ) * 2.399963; vec3 q = viewAt( vUv + vec2( cos( a ), sin( a ) ) * sqrt( f ) * s ) - p; float l = length( q ); occ += max( 0., dot( N, q ) / max( l, 1e-3 ) - .09 ) * smoothstep( R * 1.7, R * .4, l ); }
         ao = 1. - clamp( occ / ${tier.lite ? '6.' : '11.'} * 2.1, 0., 1. ) * uAO * ( 1. - smoothstep( 220., 380., z ) ); }
+      vec3 gi = vec3( 0. );
+      ${tier.lite ? '' : `if( z < 160. ){ vec3 N = normalize( cross( dFdx( p ), dFdy( p ) ) ), S = normalize( ( vec4( uSunDir, 0. ) * uVI ).xyz );
+        // luz que rebota de lo que está cerca: el color de una pared o del zacate tiñe lo de al lado
+        float R = mix( 2.2, 9., smoothstep( 4., 90., z ) ); vec2 s = min( R * uP / z * .5, vec2( .22 ) ); for( int i = 0; i < 12; i ++ ){ float a = ( float( i ) + n ) * 2.399963, f = ( float( i ) + .5 ) / 12.; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * sqrt( f ) * s; if( u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1. ) continue; vec3 q = viewAt( u ) - p; float l = length( q ); gi += min( texture2D( tCol, u ).rgb, vec3( 3. ) ) * max( 0., dot( N, q ) / max( l, 1e-3 ) - .05 ) * smoothstep( R * 1.6, R * .2, l ); }
+        vec3 own = texture2D( tCol, vUv ).rgb; gi *= own / ( max( own.r, max( own.g, own.b ) ) + .30 ) * .11;
+        // sombra de contacto: un rayo corto hacia el sol alcanza lo que la rejilla de sombras no ve
+        float sl = dot( uSunCol, vec3( .33 ) ); if( sl > .4 && dot( N, S ) > .04 && z < 90. ){ float len = .22 + z * .022, hit = 0.; for( int i = 0; i < 9; i ++ ){ vec3 q = p + N * z * .0016 + S * len * ( float( i ) + .3 + n * .7 ) / 9.; vec2 u = vec2( q.x * uP.x, q.y * uP.y ) / -q.z; u = ( u - vec2( uSh.x, uSh.y ) ) * .5 + .5; if( u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1. ) break; float e = viewAt( u ).z - q.z; if( e > .012 * z * .25 && e < len * .7 ){ hit = 1. - float( i ) / 11.; break; } } ao *= 1. - .42 * hit * smoothstep( .4, 1.6, sl ) * ( 1. - smoothstep( 60., 90., z ) ); } }`}
       vec3 ro = uVI[3].xyz, wp = ( uVI * vec4( p, 1. ) ).xyz, rd = wp - ro; float D = length( rd ); rd /= D; vec3 vol = vec3( 0. );
       if( uHas > .5 && uVol > .001 ){ float L = min( D, uFar ), dt = L / ${tier.lite ? '9.' : '20.'}, t = dt * n, acc = 0.; float g = .62, c = dot( rd, uSunDir ), ph = .28 + ( 1. - g * g ) / pow( 1. + g * g - 2. * g * c, 1.5 ) * .22;
         for( int i = 0; i < ${tier.lite ? 9 : 20}; i ++ ){ vec3 q = ro + rd * t; vec4 s = uSM * vec4( q, 1. ); vec3 k = s.xyz / s.w; float lit = all( greaterThan( k, vec3( .502, .004, 0. ) ) ) && all( lessThan( k, vec3( .996, .996, 1. ) ) ) ? texture( tShadow, k ) : 1.; acc += lit * exp( -max( q.y, 0. ) * .035 ); t += dt; }
         vol += uSunCol * acc * dt * ph * uVol * .0006; }
       for( int i = 0; i < ${LAMPS}; i ++ ){ vec4 l = uLamp[ i ]; if( l.w <= 0. ) continue; vec3 q = ro - l.xyz; float b = dot( rd, q ), c2 = dot( q, q ), s = 1. / sqrt( max( c2 - b * b, .012 ) ); vol += uLampC[ i ] * l.w * s * ( atan( ( D + b ) * s ) - atan( b * s ) ); }
-      gl_FragColor = vec4( vol, ao ); }`);
+      gl_FragColor = vec4( vol + gi, ao ); }`);
   const soft = pass({ ...shared, t: val(half.texture), uPx: val(new THREE.Vector2()) }, `varying vec2 vUv; ${DEPTH} uniform sampler2D t; uniform vec2 uPx; void main(){ float z = viewAt( vUv ).z, W = 0.; vec4 s = vec4( 0. ); for( int x = -2; x <= 2; x ++ ) for( int y = -2; y <= 2; y ++ ){ vec2 u = vUv + vec2( x, y ) * uPx; float w = 1. / ( 1. + abs( viewAt( u ).z - z ) * 6. / max( -z * .06, .25 ) ); s += texture2D( t, u ) * w; W += w; } gl_FragColor = s / W; }`);
   const mix = pass({ ...shared, t: val(scene.texture), tL: val(blur.texture), uFog: val(new THREE.Color()), uGlow: val(new THREE.Color()), uSunDir: light.u.uSunDir, uDens: val(.0011), uFall: val(.012) },
     `varying vec2 vUv; ${DEPTH} uniform mat4 uVI; uniform sampler2D t, tL; uniform vec3 uFog, uGlow, uSunDir; uniform float uDens, uFall;
@@ -57,7 +64,7 @@ export function makePost(renderer, tier) {
   const go = (p, target) => { renderer.setRenderTarget(target); renderer.render(p.s, cam); };
   const render = (world, camera, sun) => {
     renderer.setRenderTarget(scene); renderer.clear(); renderer.render(world, camera);
-    shared.uPI.value.copy(camera.projectionMatrixInverse); shared.uVI.value.copy(camera.matrixWorld); light.u.uP.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5]);
+    shared.uPI.value.copy(camera.projectionMatrixInverse); shared.uVI.value.copy(camera.matrixWorld); light.u.uP.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5]); light.u.uSh.value.set(camera.projectionMatrix.elements[8], camera.projectionMatrix.elements[9]);
     const map = sun.shadow.map; light.u.uHas.value = map?.depthTexture ? 1 : 0; if (map?.depthTexture) { light.u.tShadow.value = map.depthTexture; light.u.uSM.value.copy(sun.shadow.getMatrix(1)); }
     
     go(light, half); go(soft, blur); go(mix, comp);

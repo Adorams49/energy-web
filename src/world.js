@@ -1,23 +1,29 @@
 /* La escena: subestación → torres → postes → pueblo → medidor → obra civil → torre de telecomunicaciones.
    Una unidad es un metro. La línea avanza hacia +x. */
 import * as THREE from 'three';
-import { V, G, clamp, lerp, height, random, at, along, Steel, makeWires, TOWER, FAR } from './kit.js';
+import { V, G, clamp, lerp, height, random, at, along, Steel, makeWires, TOWER, FAR, STREET } from './kit.js';
+import { town, CELL, ROWS } from './town.js';
 import { makeMaterials } from './materials.js';
 import { detail } from './pack.js';
 import { makeLand, makeStreet, path } from './land.js';
 import { makePeople } from './people.js';
 import { park, contact, makeDrive, makeTraffic } from './cars.js';
 
-const METER_T = .35;
-/* técnico en el medidor: la izquierda sostiene la caja; la derecha gira el destornillador y vuelve a tomar impulso, con la punta siempre en el tornillo */
-const METER = (mx, mz, tool) => { const L = V(mx + .30, G + 1.50, mz + .44), R = V(0, 0, 0), pole = V(.5, -1, .3), poleL = V(-.1, -1, .6), hold = V(-.55, .1, -1), screw = V(mx + .165, G + 1.255, mz + .362), dir = V(.50, -.10, .86).normalize(), into = dir.clone().negate(), up = V(0, 1, 0), S = q => q * q * (3 - 2 * q);
-  return { who: 'electricista', clip: 'mira', x: mx + .53, y: G + .1, z: mz + .82, ry: Math.PI + .7, t: METER_T, speed: 0, close: { L: .3, R: .78 }, look: V(mx + .1, G + 1.36, mz + .3), work: (t, arm) => { const q = t % 2.4 / 2.4, a = q < .62 ? S(q / .62) : q < .72 ? 1 : 1 - S((q - .72) / .28), tw = (a - .5) * .75, push = q > .72 ? .003 : 0;
-    R.copy(screw).addScaledVector(dir, .238 + push); R.y -= .012; arm('L', L, poleL, hold); arm('R', R, pole, into, tw); tool.position.copy(screw).addScaledVector(dir, push); tool.quaternion.setFromUnitVectors(up, dir); tool.rotateY(-tw); } }; };
+/* técnico en el medidor: la izquierda se apoya en la caja; la derecha empuña el destornillador (el mango cruza la palma y la hoja sale por delante,
+   entre el pulgar y el índice), gira y vuelve a tomar impulso. La punta no se despega del tornillo. */
+const METER = (mx, mz, tool) => {
+  const screw = V(mx + .19, G + 1.285, mz + .369), dir = V(.46, .02, .88).normalize(), into = dir.clone().negate(), hold = V(0, 0, 0), up = V(0, 1, 0), S = q => q * q * (3 - 2 * q), palm = V(0, 0, 0), REACH = .222;
+  const left = { goal: V(mx + .262, G + 1.655, mz + .425), pole: V(.25, -1, .35), finger: V(-.62, .75, -.08), palm: V(-.08, -.12, -1), curl: .12 }, right = { hold, pole: V(.9, -1, .5), grip: into, palm, curl: .82 };
+  return { who: 'electricista', clip: 'mira', x: mx + .56, y: G + .1, z: mz + .80, ry: Math.PI + .66, t: .35, speed: 0, look: V(mx + .15, G + 1.34, mz + .3), work: (t, arm) => {
+    const q = t % 2.4 / 2.4, a = q < .62 ? S(q / .62) : q < .72 ? 1 : 1 - S((q - .72) / .28), tw = (a - .5) * .8, push = q > .72 ? .003 : 0;
+    hold.copy(screw).addScaledVector(dir, REACH + push); palm.set(-.84, -.18, .5).applyAxisAngle(into, tw); arm('L', left); arm('R', right);
+    tool.position.copy(screw).addScaledVector(dir, push); tool.quaternion.setFromUnitVectors(up, dir); tool.rotateY(-tw); } }; };
 
 /* `rest` deja respirar a la página entre etapas */
-export async function buildWorld({ T, kit, men }, U, tier, rest) {
+export async function buildWorld(assets, U, tier, rest) {
+  const T = assets.T, land = await makeLand(T, U, tier, rest); performance.mark('3d paisaje'); const kit = await assets.kit, men = await assets.men;      // el paisaje no depende de los modelos: se calcula mientras bajan
   const root = new THREE.Group(), M = makeMaterials(T, U), P = kit, S = new Steel(M, tier.lite), W = makeWires(U.wire), R = random(7), PI = Math.PI, H = PI / 2;
-  await rest(); root.add(await makeLand(T, U, tier, rest), makeStreet(T, U, M)); await rest();
+  await rest(); root.add(land, makeStreet(T, U, M)); await rest();
 
   /* modelos: todas las copias de un mismo modelo se dibujan juntas */
   const bags = {}; let area = 'sub'; const put = (name, x, y, z, ry = 0, s = 1, tint) => { ((bags[area] ||= {})[name] ||= []).push([at(x, y, z, ry, s), tint]); }, under = [], car = park(put, under);
@@ -51,6 +57,8 @@ export async function buildWorld({ T, kit, men }, U, tier, rest) {
     const s0 = V(23, g0 + 14.4, b + (k ? 4.5 : -4.5)); ends[`g${k}`] = s0;
   });
   put('caseta', -25, g0, -17.5, .0, 1, '#e8e6e0'); car('pickup', -27, g0, 14.5, .55); put('materiales', -20, g0, 18, .3);
+  { const X = -22.8, Z = 4.2, a = 1.15, on = (k, d) => put(k, X + d * Math.cos(a), g0 + 1.13, Z - d * Math.sin(a), a); put('camion_plataforma', X, g0, Z, a); under.push(at(X - .6 * Math.cos(a), g0 + .012, Z + .6 * Math.sin(a), a, 1.32)); on('tarima_sacos', .3); on('tarima_bloque', -1.05); on('tarima_bloque', -2.4); on('tarima_cajas', -3.6); }
+  [['tarima_bloque', -13.2, 17.6, .1], ['tarima_bloque', -11.7, 17.8, .04], ['tarima_sacos', -13.1, 19.1, .12], ['tarima_sacos', -11.6, 19.3, -.05], ['tarima_cajas', -10.0, 18.1, .2], ['tarima_bloque', -4.6, 18.6, -.08], ['tarima_cajas', -3.0, 18.7, .1]].forEach(([k, x, z, r]) => put(k, x, g0, z, r)); put('carrete', -7.6, g0, 18.7, .5); put('carrete', -6.9, g0, 17.2, 1.0, .82);
   const fence = (x0, x1, z0, z1, y) => { const run = (n, f) => { for (let i = 0; i < n; i++) f(i); }, nx = Math.round((x1 - x0) / 3), nz = Math.round((z1 - z0) / 3); run(nx, i => { put('cerca', x0 + i * 3, y, z1); put('cerca', x1 - i * 3, y, z0, PI); }); run(nz, i => { put('cerca', x1, y, z1 - i * 3, H); put('cerca', x0, y, z0 + i * 3, -H); }); };
   fence(-34, 32, -24, 21, g0); [[-33, -23], [31, -23], [31, 20]].forEach(([x, z], i) => { S.rod(V(x, g0, z), V(x, g0 + 8.5, z), .07); put('luminaria', x, g0 + 8.4, z, i < 2 ? 0 : PI); });
 
@@ -58,7 +66,7 @@ export async function buildWorld({ T, kit, men }, U, tier, rest) {
   /* ---------- transmisión: torres de doble circuito ---------- */
   const xs = [66, 123, 180, 237, 292], tips = xs.map((x, n) => {
     const z = [-3, -7, -5, -9, -4][n], y = height(x, z) - .1, o = V(x, y, z), f = .95 + (n % 2) * .06, lv = [[0, 3.6], [6, 2.9], [11, 2.32], [15.2, 1.83], [18.6, 1.44], [21.4, 1.12], [23.6, 1.08], [25.8, 1.03], [28, .98], [30.2, .93], [32.4, .86], [36.2, .05]].map(([a, b]) => [a * f, b]);
-    S.lattice(o, lv.slice(0, 4), .2, .1, undefined, { k: false }); S.lattice(o, lv.slice(3), .15, .075); for (const a of [-3.6, 3.6]) for (const b of [-3.6, 3.6]) { S.box(x + a, height(x + a, z + b) - .8, z + b, .95, 1.3, .95, '#ffffff', 'block'); }
+    S.lattice(o, lv.slice(0, 4), .2, .1, undefined, { k: false }); S.lattice(o, lv.slice(3), .15, .075); for (const a of [-3.6, 3.6]) for (const b of [-3.6, 3.6]) { const h = height(x + a, z + b); S.box(x + a, h - .8, z + b, .95, 1.3, .95, '#ffffff', 'block'); if (y > h + .4) S.bar(V(x + a, h + .4, z + b), V(x + a, y + .15, z + b), .2); }      // en ladera, la pata se alarga hasta su base
     const p = []; [[21.4, 6.2], [25.8, 7.4], [30.2, 5.4]].forEach(([h, l]) => { h *= f; for (const s of [-1, 1]) {
       const tip = V(x, y + h, z + s * l), c = 1.05; for (const d of [-c, c]) { S.bar(V(x + d, y + h, z + s * c), tip, .11); S.bar(V(x + d * .92, y + h + 1.85, z + s * c * .95), tip, .085); for (const t of [.3, .55, .78]) { const q = V(x + d * (1 - t), y + h, z + s * lerp(c, l, t)), r = V(x + d * .92 * (1 - t), y + h + 1.85 * (1 - t), z + s * lerp(c * .95, l, t)); S.bar(q, r, .05); } }
       for (const t of [.3, .55, .78]) S.bar(V(x + c * (1 - t), y + h, z + s * lerp(c, l, t)), V(x - c * (1 - t), y + h, z + s * lerp(c, l, t)), .05);
@@ -74,31 +82,27 @@ export async function buildWorld({ T, kit, men }, U, tier, rest) {
   gantry(318, [-7, 7], 9.6, G); const P2 = [-3, 0, 3].map(z => { const a = V(318.36, G + 9.1, z), e = V(319.8, G + 8.6, z); S.string(a, e); const u = V(317.64, G + 9.1, z), v = V(316.2, G + 8.7, z); S.string(u, v); W.add(v, e, .9, .017, 12); return [v, e]; });
   put('trafo', 330, G - .3, 11.5, 0, .74); for (let i = 0; i < 6; i++) W.add(tips[4][i], P2[[0, 2, 0, 2, 1, 1][i]][0], 1.2, .02, 22);
   [-1.75, 0, 1.75].forEach((x, i) => W.add(P2[i][1], V(330 + x * 1.22 * .74, G + 4.6, 11.5 + 1.05 * .74), .9, .015, 14)); fence(312, 342, -11, 19, G);
-  const poles = []; for (let i = 0; i < 9; i++) poles.push(346 + i * 26);
+  const poles = []; for (let i = 0; i < 9; i++) poles.push(STREET.x0 + i * STREET.step);
   const tops = poles.map((x, i) => { put(i % 2 ? 'poste_trafo' : 'poste', x, G, -1); return [1.12, -.42, -1.12].map(d => V(x + .17, G + 11.2, -1 + d)).concat(V(x + .26, G + 7.6, -1)); });
   for (let j = 0; j < 3; j++) W.add(P2[2 - j][1], tops[0][j], .7, .012, 18);
   for (let i = 0; i < tops.length - 1; i++) for (let j = 0; j < 4; j++) W.add(tops[i][j], tops[i + 1][j], j === 3 ? .8 : .6, j === 3 ? .022 : .011, 18);
   for (let i = 0; i < tops.length - 1; i++) W.add(V(poles[i], G + 6.38, -.8), V(poles[i + 1], G + 6.38, -.8), .9, .02, 16, 0);
-  poles.forEach((x, i) => { if (i !== 1) { put('luminaria', x, G + 7.05, -.82, PI); U.lamps.push(V(x, G + 7.45, 1.25)); } });
+  poles.forEach((x, i) => { if (i !== 1) { put('luminaria', x, G + 7.05, -.82, 0); U.lamps.push(V(x, STREET.y + .05, STREET.z)); } });
 
   area = 'pue';
   /* ---------- pueblo ---------- */
   const tint = ['#f0e6d0', '#e9d2a8', '#d9e3ea', '#e8c9b4', '#cfe0d4', '#f3efe6', '#b9cfe2', '#ecdca6', '#e3b8a0', '#c9d6c0'], kinds = ['casa_a', 'casa_b', 'casa_c', 'casa_d'];
-  const porch = []; let n = 0; const row = (z, ry, from, to, blocks = []) => { for (let x = from, i = 0; x < to; x += 13.2, i++) { const b = blocks[i]; const k = b || kinds[(n * 7 + i * 3 + (i >> 1)) % 4], c = Math.cos(ry); put(k, x, G, z, ry, 1, tint[(n * 3 + i * 7) % 10]); n++; const l = { casa_a: [-.125, 3.95], casa_b: [.925, 4.25], casa_c: [1.7, 4.35], casa_d: [1.075, 4.75] }[k]; if (l) porch.push([x + l[0] * c, z + l[1] * c, ry]); } };
+  let n = 0, line = 0; const porch = (k, x, z, house) => town.porch.set([x, z, house, 1], k * 4), row = (z, ry, from, to, blocks = []) => { for (let x = from, i = 0; x < to; x += 13.2, i++) { const b = blocks[i]; const k = b || kinds[(n * 7 + i * 3 + (i >> 1)) % 4], c = Math.cos(ry); put(k, x, G, z, ry, 1, tint[(n * 3 + i * 7) % 10]); n++; const l = { casa_a: [-.125, 3.95], casa_b: [.925, 4.25], casa_c: [1.7, 4.35], casa_d: [1.075, 4.75] }[k]; if (l) porch(line * CELL.n + i, x + l[0] * c, z + (l[1] - .1) * c, x); } line++; };
   row(-14.5, 0, 405, 560); row(-28, PI, 405, 560); if (tier.lite) area = 'pue2'; row(-55, 0, 403, 560, [, 'edificio_a', , , 'edificio_b', , , 'edificio_a', , , , 'edificio_b']); row(-73, PI, 405, 560, [, , , 'edificio_b', , , , , 'edificio_a']);
   area = 'pue';
   [0, 2, 4, 6, 8, 10].forEach((k, i) => { const x = 405 + k * 13.2, near = tops[Math.min(8, Math.max(2, Math.round((x - 346) / 26)))][3]; W.add(near, V(x + 1.5, G + 3.3, -10.3), .5, .012, 12); });
-  car('sedan', 446, G + .06, 6, 0, '#3c5a86'); car('pickup', 522, G + .06, 5.6, 0); put('pulperia', 500, G, -2.6, 0, 1, '#7fc4d6'); porch.push([500, -.9, 0]); car('sedan', 424, G + .05, -38.5, PI, '#9aa3ab'); car('pickup', 520, G + .05, -41.5, 0);
-
-  /* luz de los porches: baña la fachada y el jardín; cada casa enciende a su hora */
-  { const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uLit: U.lit }, vertexShader: `varying vec2 u; varying float on; uniform float uLit; void main(){ u = uv * 2. - 1.; float a = .22 + .36 * fract( instanceMatrix[3].x * .1373 ), k = ( uLit - a ) / .06; on = clamp( k, 0., 1. ); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4( position, 1. ); }`, fragmentShader: 'varying vec2 u; varying float on; void main(){ float d = length( u ), a = pow( max( 1. - d, 0. ), 2.2 ); gl_FragColor = vec4( vec3( 1., .60, .27 ) * a * on * .62, 1. ); }' });
-    const wall = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.6, 4.2), mat, porch.length), floor = new THREE.InstancedMesh(new THREE.PlaneGeometry(7.5, 6).rotateX(-H), mat, porch.length); porch.forEach(([x, z, ry], i) => { const s = Math.cos(ry); wall.setMatrixAt(i, at(x, G + 1.95, z + .03 * s, ry)); floor.setMatrixAt(i, at(x, G + .19, z + 1.3 * s, ry)); }); for (const m of [wall, floor]) { m.renderOrder = 3; m.computeBoundingSphere(); root.add(m); } }
+  car('sedan', 446, G + .06, 6, 0, '#3c5a86'); car('pickup', 522, G + .06, 5.6, 0); put('pulperia', 500, G, -2.6, 0, 1, '#7fc4d6'); porch(ROWS * CELL.n, 500, -.75, 500); car('sedan', 424, G + .05, -38.5, PI, '#9aa3ab'); car('pickup', 520, G + .05, -41.5, 0);
 
   /* ---------- cuadrilla en el poste: camión canasta ---------- */
   const px = poles[1]; put('camion_canasta', px - .6, G + .06, 4.95, 0); put('canasta_brazo', px - 1.7, G + 1.11, 4.95, 1.27); for (let i = 0; i < 6; i++) put('cono', px - 6 + i * 2.6, G + .065, 6.7 + (i === 0 || i === 5 ? -.9 : 0));
 
   /* ---------- medidor ---------- */
-  const mx = 484, mz = 13.9; put('murete', mx, G, mz); put('medidor_cara', mx, G, mz); put('medidor_vidrio', mx, G, mz); { const c = V(mx - .72, G + 5.42, mz + .5); W.add(tops[5][3], c, .9, .014, 20); }
+  const mx = 484, mz = 13.9; put('murete', mx, G, mz); put('medidor_cara', mx, G, mz); put('medidor_vidrio', mx, G, mz); { const c = V(mx + .02, G + 5.42, mz + .55); W.add(tops[5][3], c, .9, .014, 20); }
   const face = document.createElement('canvas'); face.width = face.height = tier.lite ? 512 : 1024; const tex = new THREE.CanvasTexture(face); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; M.caratula = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: .05, roughness: .5, color: '#a9aeb6' }); U.face = M.caratula;
   const x = face.getContext('2d'); x.scale(face.width / 1024, face.width / 1024); let kwh = 48213.4, tick = 0;
   const read = () => {
@@ -156,10 +160,10 @@ export async function buildWorld({ T, kit, men }, U, tier, rest) {
   await rest();
   const crew = makePeople(men, root, { sombrero: { bone: 'Bip01_Head', make: () => { const q = new THREE.Mesh(new THREE.LatheGeometry([[0, 12.5], [6, 12.3], [8.6, 10], [9.6, 4.2], [10, 3.4], [17, 2.4], [20.5, 4.4], [20.7, 4], [17, 1.8], [9.8, 2.6]].map(([a, b]) => new THREE.Vector2(a, b)), 26), new THREE.MeshStandardMaterial({ color: '#cbb078', roughness: .9, side: THREE.DoubleSide })), g = new THREE.Group(); q.castShadow = true; q.rotation.z = -H; q.position.set(9.5, 0, 0); g.add(q); return g; } },
     bolsa: { bone: 'Bip01_R_Hand', make: () => { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#d9dde2', roughness: .6 }), q = new THREE.Mesh(new THREE.BoxGeometry(24, 13, 26), m); q.castShadow = true; q.position.set(30, 0, 0); g.add(q); for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.TorusGeometry(7, .5, 5, 12, Math.PI), m); a.rotation.set(H, 0, -H); a.position.set(18, s * 5, 0); g.add(a); } return g; } }, tablilla: { bone: 'Bip01_L_Hand', make: () => { const g = new THREE.Group(); P.tablilla.forEach(q => { const m = new THREE.Mesh(q.geometry, M[q.material]); m.applyMatrix4(q.matrix); g.add(m); }); g.scale.setScalar(100); g.rotation.set(...U.board.r); g.position.set(...U.board.p); g.traverse(o => o.castShadow = true); return g; } } }), C = crew.add, bucket = V(px - 1.7, 0, 4.95);
-  C({ who: 'ingeniera', clip: 'revisa', x: -7.2, y: g0, z: 13.4, ry: -1.9, hold: 'tablilla', t: 2 }); C({ who: 'obrero', clip: 'senala', x: -8.7, y: g0, z: 12.7, ry: 1, t: 4 }); C({ who: 'electricista', clip: 'trabaja', x: 6.1, y: g0, z: 7, ry: H, t: 1 }); C({ who: 'obrero', clip: 'camina', x: 0, y: g0, z: 16, walk: [[-20, 15.4], [16, 15.4], [18, 16.6], [16, 17.8], [-20, 17.8], [-22, 16.6]], t: 4 }); C({ who: 'electricista', clip: 'camina', x: 0, y: g0, z: -1, walk: [[14, .4], [-6, .4], [-7.6, -.9], [-6, -2.2], [14, -2.2], [15.6, -.9]], t: 1 });
-  { const h = (a, b) => height(a, b); C({ who: 'obrero', clip: 'habla', x: 141.4, y: h(141.4, 5), z: 5, ry: -1.1, t: 3 }); C({ who: 'electricista', clip: 'escucha', x: 140, y: h(140, 5.6), z: 5.6, ry: 1.9, t: 7 }); C({ who: 'ingeniera', clip: 'mira', x: 138.6, y: h(138.6, 3.2), z: 3.2, ry: .6, t: 1 }); }
+  C({ who: 'ingeniera', clip: 'revisa', x: -7.2, y: g0, z: 13.4, ry: -1.9, hold: 'tablilla', t: 2 }); C({ who: 'obrero', clip: 'senala', x: -8.7, y: g0, z: 12.7, ry: 1, t: 4 }); C({ who: 'electricista', clip: 'trabaja', x: 6.1, y: g0, z: 7, ry: H, t: 1 }); C({ who: 'obrero', clip: 'camina', x: 0, y: g0, z: 16, walk: [[-12, 14.6], [14, 14.6], [15.4, 15.4], [14, 16.2], [-12, 16.2], [-13.4, 15.4]], t: 4 }); C({ who: 'electricista', clip: 'camina', x: 0, y: g0, z: -1, walk: [[14, .4], [-6, .4], [-7.6, -.9], [-6, -2.2], [14, -2.2], [15.6, -.9]], t: 1 });
+  { const h = (a, b) => height(a, b); C({ who: 'obrero', clip: 'habla', x: 146.2, y: h(146.2, 7.4), z: 7.4, ry: -1.1, t: 3 }); C({ who: 'electricista', clip: 'escucha', x: 144.9, y: h(144.9, 8.1), z: 8.1, ry: 1.9, t: 7 }); C({ who: 'ingeniera', clip: 'mira', x: 144.8, y: h(144.8, 6), z: 6, ry: .8, t: 1 }); }
   const b2 = U.bucket, ang = 1.27; C({ who: 'electricista', clip: 'trabaja', x: bucket.x + Math.cos(ang) * b2[0], y: G + 1.11 + b2[2], z: bucket.z - Math.sin(ang) * b2[0], ry: PI - .3, t: 5 }); C({ who: 'obrero', clip: 'senala', x: px - 5.2, y: G + .06, z: 6.6, ry: 2.3, t: 9 }); C({ who: 'ingeniera', clip: 'revisa', x: px - 6.6, y: G + .06, z: 6, ry: 1.9, hold: 'tablilla', t: 6 }); const traffic = makeTraffic(P, M, root, U.view, { x0: 590, x1: 335, y: G + .06, z: 9, speed: 10.5, paint: '#8c2f2a' });
-  { const g = new THREE.Group(), c = (r, h, y, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12).translate(0, y + h / 2, 0), m); q.castShadow = true; g.add(q); }; c(.0035, .13, 0, M.cromo); c(.012, .02, .125, M.negro); c(.0155, .10, .145, M.amarillo); g.traverse(o => { o.userData.noMirror = true; }); root.add(g); C(METER(mx, mz, g)); }
+  { const g = new THREE.Group(), c = (r, h, y, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12).translate(0, y + h / 2, 0), m); q.castShadow = true; g.add(q); }; c(.0034, .165, 0, M.cromo); c(.0105, .014, .158, M.negro); c(.0148, .098, .170, M.amarillo); c(.0158, .02, .196, M.negro); c(.0128, .012, .266, M.negro); g.traverse(o => { o.userData.noMirror = true; }); root.add(g); C(METER(mx, mz, g)); }
   /* vecinos: van por la acera, conversan frente a las casas y compran en la pulpería */
   { const v = (who, shirt, pants, o) => { const skin = { obrero: '#8a5a3c', electricista: '#4a2c1e', ingeniera: '#b98262' }[who]; C({ who, y: G + .2, dress: { shirt, pants, skin, hair: who === 'ingeniera' ? '#1d120c' : '', band: o.band, long: o.long }, ...o }); }, lap = (a, b, z, w = .42) => [[a, z - w], [b, z - w], [b + .8, z], [b, z + w], [a, z + w], [a - .8, z]], J = '#2f466e', K2 = '#4b4438', N = '#1f242c';
     v('electricista', '#c9402f', J, { clip: 'camina', walk: lap(392, 452, 3.15), t: 20 }); v('ingeniera', '#e7d9c4', J, { clip: 'camina', walk: lap(392, 452, 3.15, .2), t: 20.4, s: .94 }); v('obrero', '#3f7a5a', K2, { clip: 'camina', walk: lap(430, 512, 3.1), t: 66, hat: 'sombrero', long: 1, s: .97 }); v('ingeniera', '#b5495b', N, { clip: 'camina', walk: lap(404, 470, 11.75), t: 30, hold: 'bolsa', s: .93 }); v('electricista', '#e9ecef', N, { clip: 'camina', walk: lap(462, 556, 3.2), t: 14, band: 1 }); v('obrero', '#d8b13a', J, { clip: 'camina', walk: lap(520, 562, 3.0), t: 6, s: .96 });

@@ -7,18 +7,21 @@ export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const G = .6;                                                    // nivel de las explanadas
-/** encendido de una lámpara según la hora: igual que en el material `luz` */
-export const lampOn = (x, lit) => { const a = .22 + .36 * (((x * .1373) % 1 + 1) % 1), k = (lit - a) / .06; return clamp(k) * (k < 1 ? ((k * 2.6) % 1 >= .3 ? 1 : 0) : 1); };
+/** faroles de la calle: el primero en x0 y luego uno cada `step` metros; en el poste `skip` trabaja la cuadrilla y no lleva */
+export const STREET = { x0: 346, step: 26, n: 9, skip: 1, z: 1.25, y: G + 7.4 };
+/** encendido de una lámpara según la hora: la misma cuenta que `townOn`, en town.js */
+export const lampOn = (x, lit) => { const a = .12 + .36 * clamp((x - 400) / 170) + .09 * (((x * .1373) % 1 + 1) % 1); return smooth(a, a + .22, lit); };
 export const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 /* ---------- relieve ---------- */
-const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+const SEEN = new Float64Array(1 << 22), raw = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };      // los mismos nudos se piden miles de veces: se calculan una
+const hash = (x, z) => { const i = x + 1024, k = z + 1024; if (i < 0 || k < 0 || i > 2047 || k > 2047) return raw(x, z); const a = i * 2048 + k; return SEEN[a] || (SEEN[a] = raw(x, z)); };
 const noise = (x, z) => { const i = Math.floor(x), k = Math.floor(z), f = x - i, g = z - k, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return lerp(lerp(hash(i, k), hash(i + 1, k), u), lerp(hash(i, k + 1), hash(i + 1, k + 1), u), v); };
 export const fbm = (x, z) => noise(x, z) * .53 + noise(x * 2.1 + 7, z * 2.1 + 3) * .27 + noise(x * 4.3 + 1, z * 4.3 + 9) * .13 + noise(x * 8.7 + 5, z * 8.7 + 2) * .07;
 export const TOWER = V(664, 27, -24), FAR = V(560, 0, -250), WATER = -.75;
 export const river = z => 150 + 17 * Math.sin(z / 34) + 9 * Math.sin(z / 13 + 1);
 /** camino de tierra por donde llega el pick-up de la cuadrilla */
-export const TRACK = [[80, -8], [92, -2], [105, 5], [117, 9], [128, 10.5], [137.5, 9]];
+export const TRACK = [[80, -8], [92, -2], [105, 5], [117, 9.5], [130, 11.6], [145, 11.2]];
 export const trackDist = (x, z) => { let d = 1e9; for (let i = 1; i < TRACK.length; i++) { const [a, b] = TRACK[i - 1], [c, e] = TRACK[i], u = c - a, v = e - b, t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v)); d = Math.min(d, Math.hypot(x - a - u * t, z - b - v * t)); } return d; };
 const PADS = [[-36, 36, -27, 25, 26], [312, 616, -86, 38, 34]];
 export const padDist = (x, z, i) => { const [a, b, c, d] = PADS[i]; return Math.max(a - x, x - b, c - z, z - d, 0); };

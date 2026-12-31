@@ -51,6 +51,16 @@ def build():
     m.on(0, 0, 0, 1.25, 1.1, .13, 'madera', .01); [m.on(-.4 + i * .41, -.38 + j * .19 * 1.02 * 2, .13 + k * .205, .4, .36, .2, 'bloque', .008) for i in range(3) for j in range(3) for k in range(4) if not (k == 3 and (i + j) % 2)]
     m.on(1.7, 0, 0, 1.2, 1.0, .12, 'madera', .01); [m.box((1.45 + (i % 2) * .52 + (k % 2) * .03, -.25 + (i // 2) * .5, .2 + k * .14), (.5, .44, .14), 'cartel', .05, (0, 0, .04 * ((i + k) % 3 - 1)), 3) for i in range(4) for k in range(4)]
     [m.on(3.4, -.4 + i * .23, .0 + 0 * i, 3.0, .21, .045, 'madera', .004) for i in range(4)]; [m.on(3.4, -.3 + i * .23, .05, 3.0, .21, .045, 'madera', .004, .02) for i in range(3)]; m.on(1.0, -1.1, 0, .62, .3, .26, 'azul', .02, .3, 2); m.box((1.0, -1.1, .3), (.2, .03, .05), 'negro', .01, (0, 0, .3)); m.done()
+    # tarimas cargadas: bloques con flejes, sacos de cemento y cajas de equipo; carrete de cable
+    def tarima(m): [m.on(0, y, 0, 1.2, .09, .1, 'madera', .006) for y in (-.45, 0, .45)]; [m.on(-.54 + i * .18, 0, .1, .13, 1.0, .022, 'madera', .003) for i in range(7)]
+    m = Model('tarima_bloque'); tarima(m); [m.on(-.4 + i * .4, -.4 + j * .2, .122 + k * .2, .392, .194, .196, 'bloque', .006) for i in range(3) for j in range(5) for k in range(5)]
+    for x in (-.4, .4): m.box((x, 0, 1.126), (.03, 1.0, .004), 'negro', 0); [m.box((x, a * .5, .62), (.03, .004, 1.0), 'negro', 0) for a in (-1, 1)]
+    m.done(); m = Model('tarima_sacos'); tarima(m)
+    [m.box((-.29 + i * .58 + (k % 2) * .02, -.33 + j * .33, .19 + k * .135), (.56, .32, .138), 'cartel', .045, (0, 0, .03 * ((i * 2 + j + k) % 3 - 1)), 3) for i in range(2) for j in range(3) for k in range(6)]; [m.box((-.29 + i * .58, -.33 + j * .33, .19 + 5 * .135 + .07), (.24, .14, .004), 'azul', 0) for i in range(2) for j in range(3)]; m.done()
+    m = Model('tarima_cajas'); tarima(m); m.on(-.02, 0, .122, 1.06, .9, .72, 'madera', .01); [m.on(x, 0, .122, .07, .93, .75, 'madera', .006) for x in (-.5, 0, .46)]; m.on(-.2, -.05, .872, .56, .6, .34, 'azul', .015); m.box((-.2, -.353, 1.04), (.3, .006, .12), 'cartel', 0); m.on(.32, .1, .872, .34, .5, .26, 'pintura', .015); m.done()
+    m = Model('carrete'); r, w = .78, .86
+    for a in (-1, 1): m.lathe([(.05, 0), (r, 0), (r, .06), (.05, .06)], 'madera', (0, a * w / 2 - .03, r), (0, 1, 0), 40, smooth=False); m.lathe([(r * .6, 0), (r * .63, .008), (r * .6, .016)], 'acero', (0, a * (w / 2 + .03) - .008, r), (0, 1, 0), 30); m.bolts([(math.cos(q) * r * .3, a * (w / 2 + .03), r + math.sin(q) * r * .3) for q in (0, 1.57, 3.14, 4.71)], .03, .03, 'acero', (0, a, 0))
+    m.lathe([(.56 + (.016 if i % 2 else 0), -w / 2 + .03 + i * (w - .06) / 34) for i in range(35)], 'negro', (0, 0, r), (0, 1, 0), 32); m.done()
     m = Model('tablilla')                                           # tablilla con plano para quien supervisa
     m.box((0, 0, 0), (.235, .32, .006), 'madera', .002); m.box((0, -.005, .0045), (.21, .29, .002), 'cartel', 0); m.box((0, .145, .009), (.09, .03, .012), 'cromo', .003); m.done()
     m = Model('cono'); m.on(0, 0, 0, .36, .36, .03, 'negro', .008); m.lathe([(.14, .03), (.1, .24), (.075, .38), (.03, .68), (.022, .7), (0, .7)], 'naranja', n=22); m.lathe([(.1045, .22), (.083, .345)], 'cartel', n=22); m.lathe([(.066, .44), (.049, .56)], 'cartel', n=22); m.done()

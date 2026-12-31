@@ -75,6 +75,19 @@ def crane_base():
     # soporte de la pluma y cajón de herramientas
     m.bar((2.9, -.5, 1.3), (2.9, -.4, 2.55), .1, .1, Y); m.bar((2.9, .5, 1.3), (2.9, .4, 2.55), .1, .1, Y); m.box((2.9, 0, 2.6), (.16, 1, .1), Y, .02); m.box((1.0, 0, 1.55), (1.1, 1.3, .42), Y, .03); return m.done()
 
+def flatbed():
+    """camión de plataforma de la obra: baranda, piso de madera y luces"""
+    m = Model('camion_plataforma'); W = 'blanco'; frame(m, -4.2, 2.7, .82, .8, (2.0, -2.3)); cab(m, 1.35, 3.0, .82, 2.55, 2.06, W, .47, .16, 'azul'); r = .43
+    for s in (-1, 1): wheel(m, 2.0, s * .9, r, .24); wheel(m, -2.3, s * .92, r, .23, True); mudguard(m, 2.0, s * .9, .53, .3, 'negro')
+    m.box((-1.55, 0, 1.04), (5.4, 2.24, .1), 'negro', .012); [m.box((-1.55, -.99 + i * .22, 1.11), (5.36, .2, .04), 'madera', .004) for i in range(10)]
+    for s in (-1, 1):
+        m.box((-1.55, s * 1.12, 1.07), (5.44, .05, .16), W, .01); m.box((-1.55, s * 1.148, 1.07), (5.3, .006, .07), 'azul', 0); [m.box((-4.0 + i * .7, s * 1.15, .98), (.18, .008, .045), 'rojo' if i % 2 else 'cartel', 0) for i in range(8)]
+        for x in (-4.1, -2.8, -1.5, -.2, 1.02): m.box((x, s * 1.1, 1.36), (.06, .05, .5), 'acero', .006)
+        for z in (1.34, 1.54): m.box((-1.55, s * 1.1, z), (5.2, .03, .1), W, .006)
+        m.box((-1.0, s * .85, .72), (.9, .4, .4), 'pintura', .02); m.box((-4.28, s * .85, .92), (.03, .26, .12), 'rojo', .01)
+        A = [(x, s * 1.09 + s * .03, z) for x, z in ((-2.0, 1.25), (-.9, 1.25), (-.9, 1.44), (-2.0, 1.44))]; m.quad(*(A if s < 0 else (A[1], A[0], A[3], A[2])), 'logo', [(0, 0), (1, 0), (1, 1), (0, 1)])
+    m.box((1.1, 0, 1.75), (.07, 2.1, 1.1), W, .012); [m.box((1.06, -.9 + i * .3, 1.75), (.02, .05, 1.0), 'acero', .004) for i in range(7)]; m.box((-4.27, 0, .78), (.1, 2.05, .18), 'negro', .02); m.box((2.2, 0, 2.6), (.24, 1.1, .1), 'naranja', .03, seg=2); return m.done()
+
 def octagon(w, h, c=.3): return [(-w / 2, -h / 2 + h * c), (-w / 2 + w * .22, -h / 2), (w / 2 - w * .22, -h / 2), (w / 2, -h / 2 + h * c), (w / 2, h / 2 - h * .16), (w / 2 - w * .14, h / 2), (-w / 2 + w * .14, h / 2), (-w / 2, h / 2 - h * .16)]
 def crane_top(elev=55, ext=(9.6, 4.4, 4.3, 4.2)):
     """superestructura: gira sobre el origen (centro de la tornamesa). La pluma sale hacia +x."""
@@ -246,4 +259,4 @@ def car(name, paint, pick):
     m.box((0, 0, .36 if pick else .3), (3.9 if pick else 3.4, 1.2, .16), 'negro', .03); m.cyl((B + .03, .5, .33), (B + .4, .5, .33), .03, 'cromo', n=10); return m.done()
 
 def build():
-    crane_base(); crane_top(); hook(); bucket_truck(); car('pickup', 'blanco', True); car('sedan', 'carro', False); car_wheel()
+    crane_base(); crane_top(); hook(); bucket_truck(); flatbed(); car('pickup', 'blanco', True); car('sedan', 'carro', False); car_wheel()

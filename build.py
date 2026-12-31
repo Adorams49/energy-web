@@ -164,7 +164,7 @@ def home():
               "image": f"{DOMAIN}/assets/img/og.jpg", "slogan": SITE["slogan"], "description": SITE["description"], "telephone": SITE["phone_intl"], "email": SITE["email"],
               "address": {"@type": "PostalAddress", "streetAddress": ", ".join(SITE["address"][:2]), "addressLocality": "San Pedro Sula", "addressCountry": "HN"},
               "areaServed": {"@type": "Country", "name": "Honduras"}, "sameAs": list(SITE["social"].values())})
-    return page("", "home", head("", "Energy | Energía, telecomunicaciones y obra civil en Honduras", SITE["description"], "", org), main)
+    return page("", "home", head("", "Energy | Energía, telecomunicaciones y obra civil en Honduras", SITE["description"], "", '<link rel="modulepreload" href="assets/js/line.js">\n  ' + org), main)
 
 
 def service(s):

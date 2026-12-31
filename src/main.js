@@ -18,12 +18,13 @@ const trip = $('.trip');
 if (trip) {
   const stops = $$('.stop', trip), volts = $('#volts'), num = $('b', volts), unit = $('span', volts), uni = $('#uni'), marks = $$('button', uni), pin = $('.trip__pin'), play = $('#play'), N = stops.length - 1;
   /* el recorrido se reproduce solo: segundos de lectura en cada parada y de viaje entre ellas */
-  const STAY = [3.4, 1.9, 2, 2, 2.2, 2, 2.4], GO = [2.8, 4.6, 5.4, 4.2, 3.8, 4, 4.6]; let i = 0, t = 0, going = false, on = !still, cutting = 0;
+  const STAY = [2.6, 1.6, 2, 1.6, 2, 1.6, 1.8], GO = [2.3, 3.7, 4.3, 3.6, 3.1, 3.2, 3.5]; let line = null; const free = n => !line || line.open >= n;      // no sale hacia una parada que todavía se está preparando
+   let i = 0, t = 0, going = false, on = !still, cutting = 0;
   const p = () => going ? i + Math.min(1, t) : i, label = () => { play.setAttribute('aria-label', on ? 'Pausar el recorrido' : 'Reproducir el recorrido'); play.classList.toggle('is-off', !on); };
-  const cut = n => { clearTimeout(cutting); pin.classList.add('is-cut'); cutting = setTimeout(() => { cutting = 0; i = n; t = 0; going = false; setTimeout(() => pin.classList.remove('is-cut'), 90); }, still ? 0 : 340); };      // corte con fundido
-  const step = dt => { if (!on || cutting || root.classList.contains('lock') || stops.some(s => s.contains(document.activeElement) && document.activeElement.matches(':focus-visible'))) return; if (going) { t += dt / GO[i]; if (t >= 1) { i = (i + 1) % (N + 1); t = 0; going = false; } } else if ((t += dt) > STAY[i]) { t = 0; going = true; }      // tras la última parada sube al cielo, amanece y baja en la primera
+  const cut = n => { clearTimeout(cutting); pin.classList.add('is-cut'); cutting = setTimeout(function wait() { if (!free(n)) { cutting = setTimeout(wait, 60); return; } cutting = 0; i = n; t = 0; going = false; setTimeout(() => pin.classList.remove('is-cut'), 90); }, still ? 0 : 340); };      // corte con fundido
+  const step = dt => { if (!on || cutting || root.classList.contains('lock') || stops.some(s => s.contains(document.activeElement) && document.activeElement.matches(':focus-visible'))) return; if (going) { t += dt / GO[i]; if (t >= 1) { i = (i + 1) % (N + 1); t = 0; going = false; } } else if ((t += dt) > STAY[i] && free(i + 1)) { t = 0; going = true; }      // tras la última parada sube al cielo, amanece y baja en la primera
     };
-  marks.forEach(b => b.addEventListener('click', () => { const n = +b.dataset.go; if (on && !going && n === i + 1) { t = 0; going = true; } else if (going || n !== i) cut(n); }));
+  marks.forEach(b => b.addEventListener('click', () => { const n = +b.dataset.go; if (on && !going && n === i + 1 && free(n)) { t = 0; going = true; } else if (going || n !== i) cut(n); }));
   play.addEventListener('click', () => { on = !on; label(); }); label();
   const V = stops.map(s => +s.dataset.volts || 0); let shown = -1;
   const ui = p => {
@@ -31,7 +32,7 @@ if (trip) {
     if (on !== shown) { shown = on; stops.forEach((s, i) => s.classList.toggle('is-on', i === on)); marks.forEach((b, i) => { if (i + 1 === on) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
     marks.forEach((b, i) => b.classList.toggle('is-past', p > i + .8 && p < N + .45));
     uni.style.setProperty('--run', clamp(p > N ? 1 - (p - N) * 2.2 : (p - 1) / (N - 1), .002, 1));
-    const dark = p > N ? 1 - clamp((p - N - .36) / .2, 0, 1) : clamp((p - 3.2) / .5, 0, 1); pin.style.setProperty('--veil', p > N ? (1 - .75 * clamp((p - N - .08) / .15, 0, 1) * clamp((N + .82 - p) / .16, 0, 1)).toFixed(3) : 1); pin.style.setProperty('--dark', (dark * dark * (3 - 2 * dark)).toFixed(3)); pin.classList.toggle('is-night', dark > .5);
+    const dark = p > N ? 1 - clamp((p - N - .36) / .2, 0, 1) : clamp((p - 3.34) / .34, 0, 1); pin.style.setProperty('--veil', p > N ? (1 - .75 * clamp((p - N - .08) / .15, 0, 1) * clamp((N + .82 - p) / .16, 0, 1)).toFixed(3) : 1); pin.style.setProperty('--dark', (dark * dark * (3 - 2 * dark)).toFixed(3)); pin.classList.toggle('is-night', dark > .5); pin.classList.toggle('is-first', p < .5 || p > N + .5);
     // el voltaje baja por pasos reales: 138 kV, 69 kV, 13.8 kV y 240 V
     volts.classList.toggle('is-on', p > .63 && p < 4.37 && Math.abs(p - 3.45) > .13);
     const i = clamp(Math.floor(p), 1, 3), t = clamp((p - i - .3) / .4, 0, 1), v = V[i] * Math.pow(V[i + 1] / V[i], t), kv = v >= 1000;
@@ -41,15 +42,15 @@ if (trip) {
   const supported = (() => { try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; } })();
   if (!supported) flat();
   else {
-    let last = 0, line = null, tick = 0, clock = 0; ui(p());
+    let last = 0, tick = 0, clock = 0; ui(p());
     const frame = ms => {
       requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016), r = trip.getBoundingClientRect(); last = ms; nav.classList.toggle('is-over', r.bottom > 120); if (r.bottom <= 0) return;
       const run = on || still ? dt : 0; step(dt); clock += run; const q = p(); ui(q); line.draw(window.__shot ?? q, clock, run); if (!document.hidden) line.pace(dt); if (q > 3.4 && q < 4.6 && (tick += run) > 1.5) { tick = 0; line.read(); }
     };
-    const bar = $('#load');
+    const bar = $('#load'); for (const f of ['kit.bin', 'obreros.bin']) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = 'assets/3d/' + f; document.head.append(l); }      // lo más pesado empieza a bajar junto con el programa
     import('./line.js').then(async m => {
-      line = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v)); await line.prepare(); for (const v of [6.9, 6.7, 6.5, 6.3, 6, 5.6, 5.3, 5, 4.6, 4.4, 4, 3.7, 3.4, 3, 2.6, 2, 1.5, 1, 0, 0]) { line.draw(v, 0, .016); await new Promise(r => setTimeout(r)); } line.free();
-      pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, state: () => ({ p: p(), on, i, t, going }), jump: v => { i = Math.min(N, Math.floor(v)); t = v - i; going = t > 0; if (!going) t = 0; } };
+      const l = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v * .8)); await l.prepare(); bar?.style.setProperty('--v', 1); line = l;
+      pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, state: () => ({ p: p(), on, i, t, going }), jump: v => { i = Math.min(N, Math.floor(v)); t = v - i; going = t > 0; if (!going) t = 0; } }; await line.finish();
     })
       .catch(e => { console.error(e); flat(); });
   }

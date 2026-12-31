@@ -6,7 +6,7 @@ Es un sitio estático (HTML, CSS y JavaScript) con una escena en 3D hecha con [t
 
 ## Qué tiene la página
 
-- **Recorrido por la línea eléctrica:** una escena 3D realista que se reproduce sola (dura unos 45 segundos y enlaza el final con el inicio: sube al cielo, amanece y baja en la subestación), con botón de pausa y accesos a cada parada, de la subestación de 138 kV al medidor de 240 V, la obra civil y la torre de telecomunicaciones. Empieza de día y termina de noche.
+- **Recorrido por la línea eléctrica:** una escena 3D realista que se reproduce sola (dura unos 37 segundos y enlaza el final con el inicio: sube al cielo, amanece y baja en la subestación), con botón de pausa y accesos a cada parada, de la subestación de 138 kV al medidor de 240 V, la obra civil y la torre de telecomunicaciones. Empieza de día y termina de noche.
 - **Especialidades**, cada una con su página en `servicios/`.
 - **Buscador** de equipos, marcas y trabajos.
 - **Fotos de campo, nosotros, valores y contacto.**
@@ -36,7 +36,8 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 | `src/main.js`, `STAY` y `GO` | Segundos de lectura en cada parada y de viaje entre paradas. |
 | `src/line.js` | El 3D: cámara (`SHOTS`), hora del día (`DAY`), luces y nivel de calidad según el equipo. |
 | `src/world.js`, `src/land.js`, `src/people.js`, `src/cars.js` | Qué hay en la escena y dónde: equipos, pueblo, paisaje, cuadrillas y vehículos. |
-| `src/post.js`, `src/sky.js`, `src/materials.js`, `src/kit.js` | Bloom, luz volumétrica, color, cielo, materiales PBR y piezas de acero. |
+| `src/town.js` | Alumbrado del pueblo y de la obra: faroles, porches y focos, y a qué hora enciende cada uno. |
+| `src/post.js`, `src/sky.js`, `src/materials.js`, `src/kit.js` | Rebote de luz, sombras de contacto, bloom, luz volumétrica, color, cielo, materiales PBR y piezas de acero. |
 | `assets/3d/` | Modelos (`kit.bin`), obreros (`obreros.bin`) y texturas: `tex/` para tarjeta dedicada, `m/` para gráfica integrada y celular. |
 | `tools/blender/`, `tools/textures.py`, `tools/nubes.html`, `tools/texturas.mjs`, `tools/aligerar.mjs` | Con esto se generan los modelos y texturas de `assets/3d/`. |
 
@@ -54,9 +55,12 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 - **Obreros:** tienen esqueleto y diez animaciones (`people.py`).
 - **Vehículos:** carrocería y llantas van por separado. El pick-up de la línea de transmisión llega manejando con suspensión de resortes sobre el relieve (`src/cars.js`).
 - **Agua y calle:** reflejo plano (*planar reflections*): la escena se dibuja otra vez desde debajo de la superficie. En el río incluye orillas y bosque.
-- **Nubes:** se calculan una vez con luz volumétrica en `tools/nubes.html` y se guardan como imagen.
+- **Nubes:** se calculan una vez con luz volumétrica en `tools/nubes.html` y se guardan como imagen panorámica. Para cambiar solo las nubes: `node tools/texturas.mjs nubes <nubes.png>`.
+- **Arranque:** el video empieza en cuanto está lista la primera toma; el pueblo y la noche se preparan mientras se lee la portada. `open`, en `src/line.js`, dice hasta qué parada se puede avanzar: si algo no está listo, el recorrido espera en la parada en vez de trabarse.
+- **Noche:** cada farol y cada porche ilumina de verdad lo que tiene cerca. Las luces suben suave y avanzan por la calle (`townOn`, en `src/town.js`; `lampOn`, en `src/kit.js`, es la misma cuenta y deben cambiar juntas).
+- **Luz tipo trazado de rayos:** en tarjeta dedicada, el color de una superficie tiñe lo que tiene al lado y un rayo corto hacia el sol da la sombra de contacto (`src/post.js`). No agrega descarga.
 - **Texturas:** AVIF en dos tamaños, con `node tools/texturas.mjs <originales>`.
-- **Árboles:** cerca de la cámara son mallas 3D; lejos, láminas con relieve desde cuatro ángulos (`trees.py`), para dibujar miles. Mango, laurel, guanacaste y ocote se generan en `especies.py`.
+- **Árboles:** cerca de la cámara son mallas 3D; lejos, láminas con relieve desde cuatro ángulos (`trees.py`), para dibujar miles. De un ángulo al otro se pasa racimo por racimo, para que la copa no salte. Mango, laurel, guanacaste y ocote se generan en `especies.py`.
 - **Vecinos:** usan los mismos cuerpos de los obreros, sin casco y con otra ropa (`wear`, en `src/people.js`).
 - **Sombras:** la rejilla tiene tamaño fijo (`lens2`, en `src/line.js`). Si cambia de tamaño al avanzar, las sombras parpadean.
 - **Tarjeta gráfica:** la página pide la tarjeta dedicada y ajusta la calidad a la que el navegador le entrega. En Windows, Chrome ignora esa petición y decide el sistema: para usar la dedicada hay que ir a **Configuración → Sistema → Pantalla → Gráficos**, elegir Chrome, marcar **Alto rendimiento** y reiniciarlo. Sin aceleración gráfica se muestra la versión en texto, sin descargar el 3D.
