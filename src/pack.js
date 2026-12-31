@@ -2,9 +2,13 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
-/** baja un archivo y lo descomprime si viene en gzip */
+/** baja un archivo; si la conexión falla lo intenta de nuevo, para que un corte de un segundo no deje la página sin 3D */
+export async function get(url, tries = 4) {
+  for (let i = 1; ; i++) try { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return await r.arrayBuffer(); } catch (e) { if (i === tries) throw e; await new Promise(r => setTimeout(r, 350 * i * i)); }
+}
+/** y lo descomprime si viene en gzip */
 export async function pull(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); const b = new Uint8Array(await r.arrayBuffer());
+  const b = new Uint8Array(await get(url));
   return b[0] === 31 && b[1] === 139 ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : b;
 }
 

@@ -6,7 +6,7 @@ Es un sitio estático (HTML, CSS y JavaScript) con una escena en 3D hecha con [t
 
 ## Qué tiene la página
 
-- **Recorrido por la línea eléctrica:** una escena 3D realista que avanza con el scroll, de la subestación de 138 kV al medidor de 240 V, la obra civil y la torre de telecomunicaciones. Empieza de día y termina de noche.
+- **Recorrido por la línea eléctrica:** una escena 3D realista que se reproduce sola (dura cerca de minuto y medio y se repite), con botón de pausa y accesos a cada parada, de la subestación de 138 kV al medidor de 240 V, la obra civil y la torre de telecomunicaciones. Empieza de día y termina de noche.
 - **Especialidades**, cada una con su página en `servicios/`.
 - **Buscador** de equipos, marcas y trabajos.
 - **Fotos de campo, nosotros, valores y contacto.**
@@ -33,11 +33,12 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 | `assets/css/style.css` | Estilos. |
 | `assets/img/` | Fotos y logos. Las fotos se preparan con `tools/photos.py`. |
 | `src/main.js` | Menú, recorrido, buscador y galería. |
+| `src/main.js`, `STAY` y `GO` | Segundos de lectura en cada parada y de viaje entre paradas. |
 | `src/line.js` | El 3D: cámara (`SHOTS`), hora del día (`DAY`), luces y nivel de calidad según el equipo. |
-| `src/world.js`, `src/land.js`, `src/people.js` | Qué hay en la escena y dónde: equipos, pueblo, paisaje y cuadrillas. |
+| `src/world.js`, `src/land.js`, `src/people.js`, `src/cars.js` | Qué hay en la escena y dónde: equipos, pueblo, paisaje, cuadrillas y vehículos. |
 | `src/post.js`, `src/sky.js`, `src/materials.js`, `src/kit.js` | Bloom, luz volumétrica, color, cielo, materiales PBR y piezas de acero. |
 | `assets/3d/` | Modelos (`kit.bin`), obreros (`obreros.bin`) y texturas: `tex/` para tarjeta dedicada, `m/` para gráfica integrada y celular. |
-| `tools/blender/`, `tools/textures.py`, `tools/livianas.py`, `tools/aligerar.mjs` | Con esto se generan los modelos y texturas de `assets/3d/`. |
+| `tools/blender/`, `tools/textures.py`, `tools/nubes.html`, `tools/texturas.mjs`, `tools/aligerar.mjs` | Con esto se generan los modelos y texturas de `assets/3d/`. |
 
 **No edites a mano** `index.html`, `404.html`, `servicios/`, `assets/js/`, `sitemap.xml`, `robots.txt` ni las redirecciones: los escribe `build.bat`. GitHub no compila `src/*.js`, así que después de cambiarlos hay que incluir `assets/js/` en el commit.
 
@@ -51,6 +52,10 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 
 - **Modelos:** transformadores, interruptores, postes, medidor, grúa, camión canasta, casas, edificios y torre se modelan en Blender con los archivos de `tools/blender/` (`python kit.py kit.glb`, con el módulo `bpy`) y se aligeran con `node tools/aligerar.mjs kit kit.glb`, que guarda tres niveles de detalle por modelo. Los obreros, con `node tools/aligerar.mjs obreros obreros.glb`.
 - **Obreros:** tienen esqueleto y diez animaciones (`people.py`).
+- **Vehículos:** carrocería y llantas van por separado. El pick-up de la línea de transmisión llega manejando con suspensión de resortes sobre el relieve (`src/cars.js`).
+- **Agua y calle:** reflejo plano (*planar reflections*): la escena se dibuja otra vez desde debajo de la superficie. En el río incluye orillas y bosque.
+- **Nubes:** se calculan una vez con luz volumétrica en `tools/nubes.html` y se guardan como imagen.
+- **Texturas:** AVIF en dos tamaños, con `node tools/texturas.mjs <originales>`.
 - **Plantas:** modelos fotorrealistas convertidos en láminas con relieve desde cuatro ángulos (`trees.py`), para dibujar miles.
 - **Tarjeta gráfica:** la página pide la tarjeta dedicada y ajusta la calidad a la que el navegador le entrega. En Windows, Chrome ignora esa petición y decide el sistema: para usar la dedicada hay que ir a **Configuración → Sistema → Pantalla → Gráficos**, elegir Chrome, marcar **Alto rendimiento** y reiniciarlo. Sin aceleración gráfica se muestra la versión en texto, sin descargar el 3D.
 - **Calidad:** hay tres niveles (tarjeta dedicada, gráfica integrada y celular). Si el equipo no alcanza, baja la resolución y luego apaga reflejos y zacate.

@@ -15,15 +15,18 @@ const noise = (x, z) => { const i = Math.floor(x), k = Math.floor(z), f = x - i,
 export const fbm = (x, z) => noise(x, z) * .53 + noise(x * 2.1 + 7, z * 2.1 + 3) * .27 + noise(x * 4.3 + 1, z * 4.3 + 9) * .13 + noise(x * 8.7 + 5, z * 8.7 + 2) * .07;
 export const TOWER = V(664, 27, -24), FAR = V(560, 0, -250), WATER = -.75;
 export const river = z => 150 + 17 * Math.sin(z / 34) + 9 * Math.sin(z / 13 + 1);
+/** camino de tierra por donde llega el pick-up de la cuadrilla */
+export const TRACK = [[80, -8], [92, -2], [105, 5], [117, 9], [128, 10.5], [137.5, 9]];
+export const trackDist = (x, z) => { let d = 1e9; for (let i = 1; i < TRACK.length; i++) { const [a, b] = TRACK[i - 1], [c, e] = TRACK[i], u = c - a, v = e - b, t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v)); d = Math.min(d, Math.hypot(x - a - u * t, z - b - v * t)); } return d; };
 const PADS = [[-36, 36, -27, 25, 26], [312, 616, -86, 38, 34]];
 export const padDist = (x, z, i) => { const [a, b, c, d] = PADS[i]; return Math.max(a - x, x - b, c - z, z - d, 0); };
 export function height(x, z) {
   const back = Math.max(0, -z - 44), front = Math.max(0, z - 64);
   let h = 1.3 + fbm(x / 75, z / 75) * 8 * smooth(20, 90, Math.abs(z + 4) + Math.max(0, Math.abs(x - 175) < 118 ? 38 : 0));
-  h += fbm(x / 120 + 4, z / 120) * 42 * smooth(0, 150, back);
-  h += Math.pow(1 - Math.abs(fbm(x / 260 + 9, z / 260) * 2 - 1), 1.7) * 165 * smooth(110, 350, back) * (.8 + .35 * fbm(x / 46, z / 46));
+  h += fbm(x / 120 + 4, z / 120) * lerp(33, 42, smooth(380, 560, x)) * smooth(0, 150, back);
+  h += Math.pow(1 - Math.abs(fbm(x / 260 + 9, z / 260) * 2 - 1), 1.7) * lerp(68, 165, smooth(380, 560, x)) * smooth(110, 350, back) * (.8 + .35 * fbm(x / 46, z / 46));
   h += fbm(x / 90, z / 90 + 20) * 11 * smooth(0, 120, front);
-  const rv = Math.abs(x - river(z)), w = 1 - smooth(-90, -190, z); h = lerp(h, lerp(-2.6 + rv * .1, h, smooth(7, 27, rv)), w);
+  const rv = Math.abs(x - river(z)), w = 1 - smooth(-90, -190, z); h = lerp(h, lerp(-2.7 + rv * .09, h, smooth(11, 33, rv)), w);
   PADS.forEach((p, i) => { h = lerp(G, h, smooth(0, p[4], padDist(x, z, i))); });
   const hill = (c, y, r) => { const d = Math.hypot(x - c.x, z - c.z); h = lerp(Math.max(h, y), h, smooth(12, r, d)); };
   hill(TOWER, TOWER.y, 66); hill(FAR, 74, 120); return h;

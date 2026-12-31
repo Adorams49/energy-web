@@ -94,7 +94,7 @@ def contact():
   <div class="wrap contact__in">
     <div>
       <h2>Cuéntenos qué necesita.</h2>
-      <a class="contact__tel" href="tel:{SITE['phone_intl']}">{SITE['phone']}</a>
+      <a class="contact__tel" href="tel:{SITE['phone_intl']}">+504 {SITE['phone']}</a>
       <a class="contact__mail" href="mailto:{SITE['email']}">{SITE['email']}</a>
       <address>{"<br>".join(esc(l) for l in SITE['address'])}</address>
       <a class="link" href="{esc(SITE['map'])}" target="_blank" rel="noopener">Abrir en Google Maps</a>
@@ -110,7 +110,7 @@ def footer(p):
     social = "".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(n)}</a>' for n, u in SITE["social"].items())
     return f"""<footer class="foot"><div class="wrap">
   <div class="foot__in">
-    <div class="foot__brand"><img src="{p}assets/img/logo-white.svg" alt="Energy" width="134" height="24"><p>{esc(SITE['slogan'])}.</p><a href="tel:{SITE['phone_intl']}">{SITE['phone']}</a><a href="mailto:{SITE['email']}">{SITE['email']}</a></div>
+    <div class="foot__brand"><img src="{p}assets/img/logo-white.svg" alt="Energy" width="134" height="24"><p>{esc(SITE['slogan'])}.</p><a href="tel:{SITE['phone_intl']}">+504 {SITE['phone']}</a><a href="mailto:{SITE['email']}">{SITE['email']}</a></div>
     {cols}
     <div><h2>Empresa</h2><a href="{h}#nosotros">Nosotros</a><a href="{h}#valores">Valores corporativos</a><a href="{h}#trabajo">Trabajo en campo</a><a href="{h}#contacto">Contacto</a>{social}</div>
   </div>

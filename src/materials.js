@@ -2,18 +2,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { openKit, pull } from './pack.js';
+import { openKit, pull, get } from './pack.js';
 
 const DIR = new URL('../3d/', import.meta.url).href;
 export async function loadAll(renderer, tier, progress = () => {}) {
   // las imágenes se decodifican fuera del hilo principal para no trabar la página mientras carga
-  const il = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' }), gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), an = Math.min(tier.lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), set = tier.lite ? 'm/' : 'tex/', T = {}; let n = 0, total = 0;
+  const image = url => get(url).then(b => createImageBitmap(new Blob([b], { type: 'image/avif' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })), gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), an = Math.min(tier.lite ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), set = tier.lite ? 'm/' : 'tex/', T = {}; let n = 0, total = 0;
   const step = p => { total++; return p.then(v => { progress(++n / total); return v; }); };
-  const tex = (key, srgb, wrap = true) => step(il.loadAsync(DIR + set + key + '.webp').then(b => { const t = new THREE.Texture(b); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; t.needsUpdate = true; T[key] = t; }));
+  const tex = (key, srgb, wrap = true) => step(image(DIR + set + key + '.avif').then(b => { const t = new THREE.Texture(b); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; t.needsUpdate = true; T[key] = t; }));
   const jobs = []; for (const k of ['zacate', 'monte', 'tierra', 'grava', 'asfalto', 'concreto', 'repello', 'zinc', 'teja', 'bloque', 'madera', 'acera']) for (const s of ['d', 'n', 'a']) if (!(s === 'a' && ['zacate', 'monte', 'tierra', 'grava'].includes(k)) && !(s === 'n' && k === 'monte')) jobs.push(tex(k + '_' + s, s === 'd'));
   for (const k of ['pintura_a', 'pintura_n', 'acero_a', 'ruido']) jobs.push(tex(k, false)); jobs.push(tex('acero_d', true));
-  for (const k of ['jacaranda', 'arbol', 'palma', 'arbusto']) jobs.push(tex('p_' + k, true, false), tex('p_' + k + '_n', false, false));
-  let kit, men; jobs.push(step(openKit(DIR + 'kit.bin').then(k => kit = k)), step(pull(DIR + 'obreros.bin').then(b => gl.parseAsync(b.buffer, '')).then(g => men = g)));
+  for (const k of ['jacaranda', 'arbol', 'arbusto']) jobs.push(tex('p_' + k, true, false), tex('p_' + k + '_n', false, false));
+  jobs.push(tex('nubes', false, false)); let kit, men; jobs.push(step(openKit(DIR + 'kit.bin').then(k => kit = k)), step(pull(DIR + 'obreros.bin').then(b => gl.parseAsync(b.buffer, '')).then(g => men = g)));
   await Promise.all(jobs); return { T, kit, men };
 }
 
@@ -27,6 +27,7 @@ export function makeMaterials(T, U) {
   const tex = (name, k, m, o = {}) => { const a = rep(T[k + '_a'], m); return std(name, { map: rep(T[k + '_d'], m), normalMap: rep(T[k + '_n'], m), roughnessMap: a, aoMap: a, roughness: 1, metalness: 0, ...o }); };
   const pa = rep(T.pintura_a, 1.6), pn = rep(T.pintura_n, .5), paint = (name, color, rough = .55, o = {}) => std(name, { color, roughness: rough * 1.7, roughnessMap: pa, normalMap: pn, normalScale: new THREE.Vector2(.12, .12), ...o });
   const plain = (name, color, roughness, metalness = 0, o = {}) => std(name, { color, roughness, metalness, ...o });
+  std('carro', { color: '#ffffff', roughness: .24, metalness: .15, envMapIntensity: 1.25 });
   std('acero', { color: '#c3c9cd', map: rep(T.acero_d, .34), roughnessMap: rep(T.acero_a, .34), roughness: 1, metalness: .78 });
   paint('pintura', '#9ea8ab', .52); paint('blanco', '#e4e7e8', .45); paint('amarillo', '#e09a10', .4); paint('azul', '#0b1e66', .4); paint('naranja', '#c8401a', .5); paint('cartel', '#e8ebee', .6);
   plain('negro', '#15171b', .55, .15); plain('goma', '#141416', .88); plain('cromo', '#dfe3e6', .16, 1); plain('plastico', '#23272d', .5); plain('polimero', '#77858f', .5); plain('ceramica', '#4a2015', .14, 0, { envMapIntensity: 1.3 });

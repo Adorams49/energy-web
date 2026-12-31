@@ -46,12 +46,22 @@ if (what === 'kit') {
 }
 
 if (what === 'obreros') {
-  const doc = await io.read(src), root = doc.getRoot(); await doc.transform(resample({ tolerance: 4e-4 }));
+  const doc = await io.read(src), root = doc.getRoot(), buf = root.listBuffers()[0], unused = ['mesa', 'espera'], MAX = 13, FADE = .8;
+  for (const a of root.listAnimations()) if (unused.includes(a.getName())) { a.listChannels().forEach(c => c.dispose()); a.listSamplers().forEach(s => s.dispose()); a.dispose(); }
+  // las conversaciones duran medio minuto: se dejan en unos segundos y el final se funde con el comienzo para que se repitan sin brinco
+  for (const a of root.listAnimations()) {
+    const S = a.listSamplers(), T = S.map(s => s.getInput().getArray()).reduce((p, q) => q.length > p.length ? q : p), end = T.findIndex(t => t - T[0] >= MAX); if (end < 0) continue;
+    const time = doc.createAccessor().setType('SCALAR').setArray(Float32Array.from(T.subarray(0, end + 1))).setBuffer(buf), from = T[end] - FADE;
+    for (const s of S) { const o = s.getOutput(), w = o.getElementSize(), I = s.getInput().getArray(), O = o.getArray(), v = new Float32Array((end + 1) * w); for (let i = 0, c = 0; i <= end; i++) { while (c < I.length - 2 && I[c + 1] < T[i]) c++; const e = Math.min(c + 1, I.length - 1), k = e > c ? clamp((T[i] - I[c]) / (I[e] - I[c]), 0, 1) : 0; for (let j = 0; j < w; j++) v[i * w + j] = O[c * w + j] * (1 - k) + O[e * w + j] * k; }
+      for (let i = 0; i <= end; i++) { let k = clamp((T[i] - from) / FADE, 0, 1); if (!k) continue; k = k * k * (3 - 2 * k); let dot = 0, len = 0; for (let j = 0; j < w; j++) dot += v[i * w + j] * v[j]; const g = w === 4 && dot < 0 ? -1 : 1; for (let j = 0; j < w; j++) { v[i * w + j] = v[i * w + j] * (1 - k) + v[j] * g * k; len += v[i * w + j] ** 2; } if (w === 4) for (let j = 0; j < 4; j++) v[i * w + j] /= Math.sqrt(len); }
+      s.setInput(time).setOutput(doc.createAccessor().setType(o.getType()).setArray(v).setBuffer(buf)); }
+  }
+  await doc.transform(resample({ tolerance: 6e-4 }));
   for (const a of root.listAnimations()) {
     const seen = new Set(); for (const c of a.listChannels()) { const n = c.getTargetNode()?.getName().replace(/_[12]$/, ''), k = n + c.getTargetPath(), keep = c.getTargetPath() === 'rotation' || (c.getTargetPath() === 'translation' && /Pelvis/.test(n)); if (!keep || seen.has(k)) c.dispose(); else seen.add(k); }
     for (const s of a.listSamplers()) if (!s.listParents().some(p => p.propertyType === 'AnimationChannel')) s.dispose();
   }
   await doc.transform(prune({ keepLeaves: true, keepAttributes: true, keepExtras: true })); const { default: sharp } = await import('sharp');
-  await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 78, slots: /baseColor/ }), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], quality: 74, slots: /normal/ }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+  await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'avif', resize: [1024, 1024], quality: 52, slots: /baseColor/ }), textureCompress({ encoder: sharp, targetFormat: 'avif', resize: [512, 512], quality: 50, slots: /normal/ }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
   save('obreros.bin', await io.writeBinary(doc));
 }

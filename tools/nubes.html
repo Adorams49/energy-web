@@ -1,0 +1,26 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Nubes del recorrido</title>
+<!-- Calcula una sola vez las nubes de día con luz volumétrica. Abrir con el servidor local; al terminar baja nubes.png,
+     que `node tools/texturas.mjs` convierte en assets/3d/*/nubes.avif.
+     Mitad izquierda: luz. Mitad derecha: opacidad. Proyección estereográfica del medio cielo que ve la cámara (z < 0). -->
+<canvas id="c" style="width:100%"></canvas>
+<script type="module">
+const W = 2048, H = 1024, c = document.querySelector('#c'); c.width = W * 2; c.height = H; const g = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+const FS = `#version 300 es
+precision highp float; out vec4 o; uniform vec2 uR; const vec3 S = normalize( vec3( -.8, .56, -.12 ) );
+float h( vec3 p ){ p = fract( p * vec3( .1031, .1030, .0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
+float n( vec3 p ){ vec3 i = floor( p ), f = fract( p ); f = f * f * f * ( f * ( f * 6. - 15. ) + 10. ); return mix( mix( mix( h( i ), h( i + vec3( 1, 0, 0 ) ), f.x ), mix( h( i + vec3( 0, 1, 0 ) ), h( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h( i + vec3( 0, 0, 1 ) ), h( i + vec3( 1, 0, 1 ) ), f.x ), mix( h( i + vec3( 0, 1, 1 ) ), h( i + 1. ), f.x ), f.y ), f.z ); }
+float fbm( vec3 p, int k ){ float a = .5, s = 0.; for( int i = 0; i < k; i ++ ){ s += a * n( p ); p = p * 2.03 + vec3( 17.3, 9.1, 4.7 ); a *= .5; } return s; }
+// cúmulos: base plana a 1.0 km, copa redonda; unidades en km
+float dens( vec3 p, int k ){ float y = ( p.y - 1. ) / .95, r = length( p.xz ); if( y < 0. || y > 1. ) return 0.; p *= 1.75; vec2 q = p.xz; float cover = n( vec3( q * .42 + 5.2, 1. ) ) * .45 + n( vec3( q * 1.15 + 8.1, 5. ) ) * .40 + n( vec3( q * 2.6 + 1.3, 9. ) ) * .15 - .34 * ( 1. - smoothstep( 1.3, 3., r ) ); float top = smoothstep( .48, .72, cover ); if( top <= 0. ) return 0.;
+  float shape = top * smoothstep( 0., .07, y ) * ( 1. - smoothstep( top * .45, top * 1.05 + .02, y ) ); float d = fbm( p * vec3( 3.6, 3.9, 3.6 ), k ); return max( 0., shape * 1.18 - ( 1. - d * 1.12 ) * 1.02 ) * 4.2; }
+void main(){ vec2 f = gl_FragCoord.xy, uv = vec2( mod( f.x, uR.x ), f.y ) / uR; vec2 q = vec2( uv.x * 2. - 1., -uv.y ); float r2 = dot( q, q ); if( r2 > 1.02 ){ o = vec4( 0, 0, 0, 1 ); return; }
+  vec3 d = vec3( 2. * q.x, 1. - r2, 2. * q.y ) / ( 1. + r2 ); float y = max( d.y, .012 ), E = 60.;   // la capa se curva con el horizonte
+  float t0 = ( -y * E + sqrt( y * y * E * E + 2. * E * 1. ) ), t1 = ( -y * E + sqrt( y * y * E * E + 2. * E * 1.98 ) ); const int N = 110; float dt = ( t1 - t0 ) / float( N ), t = t0 + dt * h( vec3( f, 3. ) ), T = 1., L = 0.; float far = 0.;
+  float ph = .55 + .45 * pow( max( dot( d, S ), 0. ), 3. );
+  for( int i = 0; i < N; i ++ ){ vec3 p = d * t; p.y += t * t / ( 2. * E ) * ( 1. - y * y ); float s = dens( p, 6 ); if( s > .004 ){ float tau = 0., e = .03; for( int j = 0; j < 7; j ++ ){ tau += dens( p + S * e, 4 ) * e; e *= 1.62; }
+      float sun = exp( -tau * 6.5 ) * .65 + exp( -tau * 1.5 ) * .35, powder = 1. - .45 * exp( -s * 3. ), hy = clamp( ( p.y - 1. ) / .75, 0., 1. ); float l = sun * powder * ph * 1.12 + .50 + .26 * hy; float a = 1. - exp( -s * dt * 15. ); L += T * a * l; far += T * a * t; T *= 1. - a; if( T < .01 ) break; } t += dt; }
+  float A = 1. - T; float hz = smoothstep( .015, .13, d.y ); if( f.x < uR.x ) o = vec4( vec3( clamp( A > .01 ? L / A * .72 : .5, 0., 1. ) ), 1. ); else o = vec4( vec3( A * hz ), 1. ); }`;
+const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw g.getShaderInfoLog(x); return x; }, P = g.createProgram(); g.attachShader(P, sh(g.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2( gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1. ); gl_Position = vec4( p, 0., 1. ); }')); g.attachShader(P, sh(g.FRAGMENT_SHADER, FS)); g.linkProgram(P); g.useProgram(P); g.uniform2f(g.getUniformLocation(P, 'uR'), W, H); g.viewport(0, 0, W * 2, H); g.enable(g.SCISSOR_TEST);
+for (let y = 0; y < H; y += 128) for (let x = 0; x < W * 2; x += 128) { g.scissor(x, y, 128, 128); g.drawArrays(g.TRIANGLES, 0, 3); g.finish(); await new Promise(r => setTimeout(r)); }
+window.done = c.toDataURL('image/png'); if (!navigator.webdriver && !location.hash) { const a = document.createElement('a'); a.href = window.done; a.download = 'nubes.png'; a.click(); }
+</script>

@@ -16,17 +16,20 @@ if (nav) {
 /* ---------- recorrido ---------- */
 const trip = $('.trip');
 if (trip) {
-  const stops = $$('.stop', trip), volts = $('#volts'), num = $('b', volts), unit = $('span', volts), uni = $('#uni'), marks = $$('button', uni), pin = $('.trip__pin'), N = stops.length - 1;
-  const at = () => { const r = trip.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1) * N; };
-  const go = i => scrollTo({ top: trip.offsetTop + (trip.offsetHeight - innerHeight) * i / N, behavior: still ? 'auto' : 'smooth' });
-  marks.forEach(b => b.addEventListener('click', () => go(+b.dataset.go)));
-  const V = stops.map(s => +s.dataset.volts || 0);
-  let shown = -1;
+  const stops = $$('.stop', trip), volts = $('#volts'), num = $('b', volts), unit = $('span', volts), uni = $('#uni'), marks = $$('button', uni), pin = $('.trip__pin'), play = $('#play'), N = stops.length - 1;
+  /* el recorrido se reproduce solo: segundos de lectura en cada parada y de viaje entre ellas */
+  const STAY = [6, 6.5, 6.5, 7, 6.5, 6, 8], GO = [4.5, 7, 9.5, 7, 6, 6.5]; let i = 0, t = 0, going = false, on = !still, cutting = 0;
+  const p = () => going ? i + Math.min(1, t) : i, label = () => { play.setAttribute('aria-label', on ? 'Pausar el recorrido' : 'Reproducir el recorrido'); play.classList.toggle('is-off', !on); };
+  const cut = n => { clearTimeout(cutting); pin.classList.add('is-cut'); cutting = setTimeout(() => { cutting = 0; i = n; t = 0; going = false; setTimeout(() => pin.classList.remove('is-cut'), 90); }, still ? 0 : 340); };      // corte con fundido
+  const step = dt => { if (!on || cutting || root.classList.contains('lock') || stops.some(s => s.contains(document.activeElement) && document.activeElement.matches(':focus-visible'))) return; if (going) { t += dt / GO[i]; if (t >= 1) { i++; t = 0; going = false; } } else if ((t += dt) > STAY[i]) { if (i === N) cut(0); else { t = 0; going = true; } } };
+  marks.forEach(b => b.addEventListener('click', () => { const n = +b.dataset.go; if (on && !going && n === i + 1) { t = 0; going = true; } else if (going || n !== i) cut(n); }));
+  play.addEventListener('click', () => { on = !on; label(); }); label();
+  const V = stops.map(s => +s.dataset.volts || 0); let shown = -1;
   const ui = p => {
-    const near = Math.round(p), on = Math.abs(p - near) < .37 ? near : -1;
+    const near = Math.round(p), on = Math.abs(p - near) < .3 ? near : -1;
     if (on !== shown) { shown = on; stops.forEach((s, i) => s.classList.toggle('is-on', i === on)); marks.forEach((b, i) => { if (i + 1 === on) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
     marks.forEach((b, i) => b.classList.toggle('is-past', p > i + .8));
-    uni.style.setProperty('--run', clamp((p - 1) / (N - 1), 0, 1));
+    uni.style.setProperty('--run', clamp((p - 1) / (N - 1), .002, 1));
     pin.classList.toggle('is-night', p > 3.52);
     // el voltaje baja por pasos reales: 138 kV, 69 kV, 13.8 kV y 240 V
     volts.classList.toggle('is-on', p > .63 && p < 4.37 && Math.abs(p - 3.52) > .13);
@@ -37,17 +40,15 @@ if (trip) {
   const supported = (() => { try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; } })();
   if (!supported) flat();
   else {
-    let p = at(), last = 0, line = null, tick = 0; ui(p);
+    let last = 0, line = null, tick = 0, clock = 0; ui(p());
     const frame = ms => {
-      requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016); last = ms;
-      const goal = at(); p = still ? goal : Math.abs(goal - p) < .0004 ? goal : p + (goal - p) * (1 - Math.exp(-dt * 7)); 
-      const r = trip.getBoundingClientRect(), seen = r.bottom > 0; nav.classList.toggle('is-over', r.bottom > innerHeight - 40); if (!seen || !line) return;
-      ui(p); line.draw(window.__shot ?? p, ms / 1000, dt); if (!document.hidden) line.pace(dt); if (p > 3.4 && p < 4.6 && (tick += dt) > 1.5) { tick = 0; line.read(); }
+      requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016), r = trip.getBoundingClientRect(); last = ms; nav.classList.toggle('is-over', r.bottom > 120); if (r.bottom <= 0) return;
+      const run = on || still ? dt : 0; step(dt); clock += run; const q = p(); ui(q); line.draw(window.__shot ?? q, clock, run); if (!document.hidden) line.pace(dt); if (q > 3.4 && q < 4.6 && (tick += run) > 1.5) { tick = 0; line.read(); }
     };
     const bar = $('#load');
     import('./line.js').then(async m => {
-      line = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v)); await line.prepare(); for (const v of [6, 5.6, 5.3, 5, 4.6, 4.4, 4, 3.7, 3.4, 3, 2.6, 2, 1.5, 1, 0, p, p]) { line.draw(v, 0, .016); await new Promise(r => setTimeout(r)); } line.free();
-      pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, jump: v => { scrollTo(0, trip.offsetTop + (trip.offsetHeight - innerHeight) * v / N); p = v; } };
+      line = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v)); await line.prepare(); for (const v of [6, 5.6, 5.3, 5, 4.6, 4.4, 4, 3.7, 3.4, 3, 2.6, 2, 1.5, 1, 0, 0]) { line.draw(v, 0, .016); await new Promise(r => setTimeout(r)); } line.free();
+      pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, state: () => ({ p: p(), on, i, t, going }), jump: v => { i = Math.min(N, Math.floor(v)); t = v - i; going = t > 0; if (!going) t = 0; } };
     })
       .catch(e => { console.error(e); flat(); });
   }

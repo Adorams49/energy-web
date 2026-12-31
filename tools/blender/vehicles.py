@@ -146,41 +146,104 @@ def bucket_truck(name='camion_canasta', h=10.5):
     for s in (-1, 1): m.box((c.x, s * dd / 2, c.z), (w, .035, H), W, .012); m.box((c.x + s * w / 2, 0, c.z), (.035, dd, H), W, .012); m.box((c.x, s * (dd / 2 + .01), c.z + H / 2), (w + .08, .07, .06), W, .02); m.box((c.x + s * (w / 2 + .01), 0, c.z + H / 2), (.07, dd + .08, .06), W, .02); m.box((c.x, s * (dd / 2 + .02), c.z + .1), (w * .96, .008, .12), 'azul', 0)
     m.box((c.x, 0, c.z - H / 2), (w, dd, .05), W, .01); m.box((c.x - w / 2 - .1, .16, c.z + H / 2 - .1), (.12, .18, .16), 'negro', .02); o = m.done(); print('canasta', [round(v, 2) for v in (c.x, c.y, c.z - H / 2 + .03)]); return o
 
-def body(m, side, W, paint, taper=.88, z_belt=.98, zmax=1.7, glass=(), seg=3):
-    """carrocería: perfil lateral extruido; arriba de la cintura se cierra hacia adentro"""
-    bm = bmesh.new(); f = bm.faces.new([bm.verts.new((x, -W / 2, z)) for x, z in side]); g = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, vec=(0, W, 0), verts=[v for v in g['geom'] if isinstance(v, bmesh.types.BMVert)]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for v in bm.verts:
-        if v.co.z > z_belt: v.co.y *= 1 - (1 - taper) * (v.co.z - z_belt) / (zmax - z_belt)
-    bmesh.ops.bevel(bm, geom=[e for e in bm.edges], offset=.055, segments=seg, affect='EDGES', clamp_overlap=True); return m.take(bm, paint, smooth=True)
-def side_y(z, W, taper, zb, zm): return W / 2 * (1 - (1 - taper) * max(0, z - zb) / (zm - zb))
-def car(name, paint='blanco', pick=True):
-    m = Model(name); W = 1.84 if pick else 1.76; zb, zm, tp = (1.12, 1.8, .84) if pick else (.93, 1.46, .8); fx, rx = (1.72, -1.5) if pick else (1.38, -1.28); r = .39 if pick else .32
-    if pick: side = [(-2.62, .5), (2.52, .42), (2.66, .62), (2.62, .96), (2.4, 1.06), (1.35, 1.14), (.62, 1.76), (.4, 1.8), (-.78, 1.8), (-.96, 1.12), (-2.62, 1.12)]
-    else: side = [(-2.2, .4), (2.15, .3), (2.28, .5), (2.2, .74), (1.95, .84), (1.05, .95), (.3, 1.43), (.05, 1.46), (-.95, 1.45), (-1.62, 1.02), (-2.18, .98), (-2.24, .7)]
-    body(m, side, W, paint, tp, zb, zm); sy = lambda z: side_y(z, W, tp, zb, zm) + .008
-    if pick:                                                         # palangana
-        m.box((-1.78, 0, 1.128), (1.5, W - .3, .012), 'negro', 0)
-        for s in (-1, 1): m.box((-1.78, s * (W / 2 - .06), 1.15), (1.66, .1, .06), 'negro', .02)
-        m.bar((-1.02, -.62, 1.14), (-1.02, -.6, 1.76), .06, .06, 'negro'); m.bar((-1.02, .62, 1.14), (-1.02, .6, 1.76), .06, .06, 'negro'); m.bar((-1.02, -.6, 1.76), (-1.02, .6, 1.76), .06, .06, 'negro')
-    win = [[(1.16, 1.17), (.62, 1.68), (.2, 1.72), (.2, 1.17)], [(.12, 1.17), (.12, 1.72), (-.7, 1.72), (-.86, 1.17)]] if pick else [[(.92, .98), (.26, 1.37), (-.1, 1.4), (-.1, .98)], [(-.18, .98), (-.18, 1.4), (-.9, 1.39), (-1.32, 1.02)]]
-    for q in win:
-        for s in (-1, 1): p = [(x, s * sy(z), z) for x, z in q]; m.quad(*(p if s > 0 else p[::-1]), 'parabrisas')
-    a, b = ((1.33, 1.16), (.66, 1.74)) if pick else ((1.03, .97), (.33, 1.41)); w0, w1 = W * .43, W * .37; n = V((b[1] - a[1], 0, a[0] - b[0])).normalized() * .012
-    m.quad(V((a[0], -w0, a[1])) + n, V((a[0], w0, a[1])) + n, V((b[0], w1, b[1])) + n, V((b[0], -w1, b[1])) + n, 'parabrisas')
-    a, b = ((-.95, 1.16), (-.8, 1.74)) if pick else ((-1.6, 1.04), (-.98, 1.42)); m.quad((a[0] - .015, w0, a[1]), (a[0] - .015, -w0, a[1]), (b[0] - .015, -w1, b[1]), (b[0] - .015, w1, b[1]), 'parabrisas')
+def loft(st, ring):
+    """carrocería cerrada: une secciones transversales de atrás hacia adelante, sin caras torcidas"""
+    bm = bmesh.new(); R = [[bm.verts.new((q[0], y, z)) for y, z in ring(*q)] for q in st]; n = len(R[0])
+    for A, B in zip(R, R[1:]):
+        for i in range(n): bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]))
+    bm.faces.new(R[0][::-1]); bm.faces.new(R[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return bm
+def carve(bm, cutters, mats):
+    """resta volúmenes de verdad (pasos de rueda, palangana); lo cortado queda con el material del cortador"""
+    def obj(b, k):
+        me = bpy.data.meshes.new('t'); b.to_mesh(me); b.free(); [me.materials.append(bpy.data.materials[q]) for q in mats]; me.polygons.foreach_set('material_index', [k] * len(me.polygons)); o = bpy.data.objects.new('t', me); bpy.context.scene.collection.objects.link(o); return o
+    a = obj(bm, 0); cs = [obj(b, k) for b, k in cutters]
+    for c in cs: q = a.modifiers.new('c', 'BOOLEAN'); q.operation = 'DIFFERENCE'; q.solver = 'EXACT'; q.object = c
+    e = a.evaluated_get(bpy.context.evaluated_depsgraph_get()); out = []
+    for k in range(len(mats)):
+        b = bmesh.new(); b.from_mesh(e.to_mesh()); bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index != k], context='FACES'); e.to_mesh_clear(); out.append(b)
+    for o in [a] + cs: bpy.data.objects.remove(o)
+    return out
+def cylinder(x, y0, y1, z, r, n=40):
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=n, radius1=r, radius2=r, depth=abs(y1 - y0)); bmesh.ops.transform(bm, matrix=Matrix.Translation((x, (y0 + y1) / 2, z)) @ Matrix.Rotation(math.pi / 2, 4, 'X'), verts=bm.verts); return bm
+def block(x0, x1, y0, y1, z0, z1):
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.transform(bm, matrix=Matrix.Translation(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1)), verts=bm.verts); return bm
+
+def ring(x, z0, z1, w):
+    h = z1 - z0; half = [(0, z0), (.8 * w, z0), (.94 * w, z0 + .05), (.985 * w, z0 + .13), (w, z0 + h * .5), (.992 * w, z0 + h * .72), (.968 * w, z1 - .07), (.93 * w, z1 - .018), (.86 * w, z1 + .002), (.42 * w, z1 + .016), (0, z1 + .02)]
+    return half + [(-y, z) for y, z in half[-2:0:-1]]
+def car_wheel():
+    """llanta de 38 cm de radio con aro de aluminio de seis brazos; el sedán usa la misma a escala. La cara mira hacia -y"""
+    m = Model('rueda'); r, w = .38, .25; ax = (0, -1, 0)
+    m.lathe([(r * .64, -w / 2), (r * .84, -w * .5), (r * .95, -w * .45), (r, -w * .32), (r, -w * .09), (r * .975, -w * .07), (r * .975, w * .07), (r, w * .09), (r, w * .32), (r * .95, w * .45), (r * .84, w * .5), (r * .66, w * .46), (r * .64, w * .4)], 'goma', (0, 0, 0), ax, 36)
+    m.lathe([(r * .665, w * .455), (r * .63, w * .47), (r * .605, w * .4), (r * .585, w * .05), (r * .585, -w * .45)], 'cromo', (0, 0, 0), ax, 36); m.lathe([(r * .6, w * .02), (r * .5, w * .02), (0, w * .02)], 'negro', (0, 0, 0), ax, 24); m.lathe([(r * .4, w * .08), (r * .4, w * .12), (r * .16, w * .12)], 'acero', (0, 0, 0), ax, 24)
+    for i in range(6):
+        a = i * math.pi / 3; d = V((math.cos(a), 0, math.sin(a))); o = V((0, -w * .33, 0))
+        for k in (-.16, .16): e = V((math.cos(a + k * .55), 0, math.sin(a + k * .55))); m.bar(d * r * .13 + o, e * r * .61 + V((0, -w * .37, 0)), .034, .03, 'cromo', math.atan2(d.x, d.z), .005)
+    m.lathe([(r * .19, w * .3), (r * .18, w * .4), (r * .12, w * .43), (0, w * .44)], 'cromo', (0, 0, 0), ax, 18); m.lathe([(r * .1, w * .43), (r * .08, w * .455), (0, w * .46)], 'negro', (0, 0, 0), ax, 14); return m.done()
+
+def car(name, paint, pick):
+    m = Model(name); r = .38 if pick else .32
+    if pick:
+        W, zb, zr, fx, rx = .93, 1.17, 1.8, 1.66, -1.62; st = [(-2.62, .66, 1.1, .86), (-2.585, .5, 1.155, .905), (-2.4, .43, 1.17, .925), (-1.62, .4, 1.17, .93), (-1.02, .4, 1.17, .93), (0, .4, 1.17, .93), (1.2, .4, 1.17, .93), (1.42, .4, 1.15, .93), (1.9, .4, 1.11, .926), (2.25, .42, 1.095, .908), (2.45, .45, 1.07, .876), (2.55, .5, 1.03, .85), (2.58, .58, .97, .83)]
+        gb, gt = (1.36, -1.0), (.62, -.86); cab = [.18, -.88]
+    else:
+        W, zb, zr, fx, rx = .88, .94, 1.44, 1.36, -1.34; st = [(-2.24, .58, .88, .79), (-2.2, .44, .945, .84), (-2.02, .36, .985, .866), (-1.34, .33, .975, .88), (-.6, .33, .95, .88), (.3, .33, .94, .88), (1.0, .33, .935, .88), (1.36, .33, .905, .878), (1.8, .34, .87, .862), (2.05, .36, .83, .83), (2.18, .4, .78, .8), (2.22, .47, .72, .775)]
+        gb, gt = (1.12, -1.66), (.28, -.98); cab = [-.04, -.98]
+    cut = [(cylinder(x, s * (W - .33), s * (W + .4), r, r * 1.19), 1) for x in (fx, rx) for s in (-1, 1)]
+    if pick: cut.append((block(-2.5, -1.12, -W + .13, W - .13, .74, 1.6), 1))
+    a, b = carve(loft(st, ring), cut, [paint, 'negro']); m.take(a, paint, smooth=True); m.take(b, 'negro', smooth=False)
+    def side(z, x=0):                                                # medio ancho de la carrocería a la altura z
+        q = min(st, key=lambda k: abs(k[0] - x)); P = ring(*q)[1:9]
+        for (y0, a0), (y1, a1) in zip(P, P[1:]):
+            if a0 <= z <= a1 and a1 > a0: return y0 + (y1 - y0) * (z - a0) / (a1 - a0)
+        return P[-1][0]
+    # cabina: un volumen de vidrio completo, con techo, pilares y marcos encima; así el vidrio nunca queda tapado
+    w0, w1, z0 = W * .925, W * .755, zb - .03; k = (zr - z0); G = [V((x, s * y, z)) for (xs, y, z) in ((gb, w0, z0), (gt, w1, zr - .03)) for x in xs for s in (-1, 1)]; bm = bmesh.new(); v = [bm.verts.new(q) for q in G]
+    for f in ((0, 1, 5, 4), (3, 2, 6, 7), (2, 0, 4, 6), (1, 3, 7, 5), (4, 5, 7, 6)): bm.faces.new([v[i] for i in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); m.take(bm, 'parabrisas', smooth=False)
+    bm = loft([(gt[1] - .1, zr - .045, zr - .03, w1 * .9), (gt[1] - .04, zr - .05, zr + .0, w1 * 1.02), (gt[1] + .2, zr - .05, zr + .02, w1 * 1.045), ((gt[0] + gt[1]) / 2, zr - .05, zr + .032, w1 * 1.05), (gt[0] - .2, zr - .05, zr + .02, w1 * 1.045), (gt[0] + .03, zr - .05, zr - .005, w1 * 1.02), (gt[0] + .09, zr - .055, zr - .035, w1 * .93)], lambda x, a, b, w: [(-w, a), (-w, a + (b - a) * .4), (-w * .93, b - .004), (-w * .5, b + .008), (0, b + .012), (w * .5, b + .008), (w * .93, b - .004), (w, a + (b - a) * .4), (w, a)]); m.take(bm, paint, smooth=True)
+    P = lambda x, z, s, o=.006: V((x, s * (w0 + (w1 - w0) * (z - z0) / (zr - .03 - z0) + o), z)); at = lambda xs, xt, z: xs + (xt - xs) * (z - z0) / (zr - .03 - z0)
     for s in (-1, 1):
-        for x in (fx, rx):
-            m.lathe([(r * 1.2, 0), (r * 1.2, .014), (r * 1.02, .014), (r * 1.02, 0)], 'negro', (x, s * (W / 2 - .004), r + .02), (0, s, 0), 32); wheel(m, x, s * (W / 2 - .1), r, .24, hub='acero')
-        for x in ((.16, 1.24, -.86) if pick else (-.14, 1.0, -1.05)): m.bar((x, s * (W / 2 + .003), .52), (x, s * (W / 2 + .003), zb), .01, .008, 'negro', bevel=0)
-        for x in ((.0, -.74) if pick else (.02, -.92)): m.box((x + .0, s * (W / 2 + .015), zb - .12), (.17, .03, .035), 'negro', .01)
-        m.box((side[4][0] - .16 if pick else 1.02, s * (W / 2 + .1), zb + .1), (.12, .2, .15), paint, .04, seg=2); f = side[2][0]
-        m.box((f - .06, s * (W / 2 - .24), side[3][1] - .1), (.12, .4, .17), 'negro', .03); m.sphere((f - .02, s * (W / 2 - .28), side[3][1] - .1), .075, 'luz', 12, (.5, 1.3, 1)); m.box((side[0][0] - .01, s * (W / 2 - .12), .92), (.05, .15, .34 if pick else .16), 'rojo', .02)
-        m.box((.2, s * (W / 2 + .01), .46), (2.2, .06, .09), 'negro', .02)
-    f = side[2][0]; m.box((f - .02, 0, side[3][1] - .13), (.06, W * .46, .2), 'negro', .02); [m.box((f + .014, 0, side[3][1] - .19 + i * .06), (.012, W * .44, .02), 'cromo', 0) for i in range(3)]; m.box((f, 0, .5), (.14, W * .98, .2), 'negro' if pick else paint, .05, seg=2); m.box((f + .075, 0, .52), (.008, .3, .15), 'cartel', 0); m.box((side[0][0] - .04, 0, .55), (.12, W * .96, .17), 'negro' if not pick else 'cromo', .04, seg=2); m.box((side[0][0] - .03, 0, .85), (.01, .3, .15), 'cartel', 0)
-    m.box((0, 0, .38), (4.2 if pick else 3.6, W * .8, .16), 'negro', .03)
-    if pick and paint == 'blanco':
-        for s in (-1, 1): A = [(x, s * (W / 2 + .012), z) for x, z in ((-.62, .68), (.02, .68), (.02, .8), (-.62, .8))]; m.quad(*(A if s < 0 else (A[1], A[0], A[3], A[2])), 'logo', [(0, 0), (1, 0), (1, 1), (0, 1)])
-    return m.done()
+        m.bar(P(gb[0], z0, s, -.012), P(gt[0], zr - .03, s, -.012), .06, .055, paint, bevel=.015); m.bar(P(gb[1], z0, s, -.02), P(gt[1], zr - .03, s, -.02), .11 if pick else .09, .06, paint, bevel=.015)
+        for i, x in enumerate(cab[:1] if pick else cab): m.bar(P(x, z0, s, -.004), P(x - .015, zr - .04, s, -.004), .075 if not i else .05, .022, 'negro', bevel=.004)
+        m.bar(P(gb[0] - .03, zb + .012, s, .003), P(gb[1] + .02, zb + .012, s, .003), .016, .03, 'negro', bevel=.003)
+        f0 = P(at(gb[0], gt[0], zb + .16) - .1, zb + .1, s, .1); m.box(f0 + V((.0, s * .05, .03)), (.13, .2, .15), paint, .04, seg=2); m.box(f0 + V((-.066, s * .05, .03)), (.008, .165, .115), 'cromo', 0); m.box(f0 + V((.0, -s * .07, -.02)), (.05, .1, .04), 'negro', .01)
+        # juntas de puertas, manijas y estribo
+        for x in ((gb[0] - .22, cab[0], -.93) if pick else (gb[0] - .22, cab[0], -.92)):
+            pts = [V((x, s * (side(z, x) + .001), z)) for z in ([.52, .66, .8, .95, 1.08, zb - .03] if pick else [.45, .56, .68, .78, .87, zb - .025])]
+            if not (x < -.9 and not pick): [m.bar(p, q, .009, .006, 'negro', bevel=0) for p, q in zip(pts, pts[1:])]
+        for x in ((cab[0] + .16, -.72) if pick else (cab[0] + .15, -.76)): m.box((x, s * (side(zb - .13) + .014), zb - .13), (.16, .028, .032), 'cromo' if pick else paint, .01)
+        if pick: m.box((.02, s * (W - .02), .39), (1.95, .16, .05), 'negro', .02, seg=2)
+        else: m.box((.0, s * (W - .03), .35), (1.8, .08, .07), 'negro', .02)
+        for x in (fx, rx):                                            # borde del paso de rueda
+            q = [V((x + math.cos(t) * r * 1.2, s * (min(side(max(.42, r + math.sin(t) * r * 1.2), x), W) + .004), r + math.sin(t) * r * 1.2)) for t in [-.1 + i * (math.pi + .2) / 16 for i in range(17)] if r + math.sin(t) * r * 1.2 > .36]; m.tube(q, .024 if pick else .014, 'negro' if pick else paint, 6)
+    # frente: faros, parrilla y defensa embutidos en la carrocería, apenas un centímetro afuera
+    X, hw = st[-1][0], st[-1][3]; zl = .83 if pick else .635
+    for s in (-1, 1):
+        m.box((X - .1, s * (hw - .16), zl), (.225, .36, .15 if pick else .11), 'negro', .03, (0, 0, -s * .16), 2); m.box((X - .098, s * (hw - .165), zl), (.235, .315, .11 if pick else .075), 'cromo', .025, (0, 0, -s * .16), 2)
+        for k in (-.075, .075): m.lathe([(.046, 0), (.046, .012), (.03, .02), (0, .022)], 'luz', (X + .016 - (.075 + k) * .16, s * (hw - .165 + k), zl), (1, s * .16, 0), 16)
+        m.box((X - .06, s * (hw - .13), .53 if pick else .45), (.17, .16, .07), 'negro', .02); m.box((X + .026, s * (hw - .13), .53 if pick else .45), (.012, .1, .04), 'luz', .004)
+    m.box((X - .03, 0, zl - .005), (.1, hw * 1.05, .19 if pick else .1), 'negro', .02)
+    for i in range(3 if pick else 2): m.box((X + .022, 0, zl - (.06 if pick else .02) + i * (.055 if pick else .04)), (.014, hw * 1.0, .018), 'cromo', .004)
+    if pick: m.box((X - .05, 0, .57), (.24, hw * 2.06, .17), 'negro', .05, seg=3); m.box((X - .02, 0, .44), (.16, hw * 1.5, .08), 'acero', .02)
+    else: m.box((X - .07, 0, .44), (.19, hw * 1.96, .13), paint, .05, seg=3); m.box((X + .02, 0, .43), (.02, hw * 1.0, .06), 'negro', .008)
+    m.box((X + (.075 if pick else .03), 0, .57 if pick else .5), (.008, .32, .13), 'cartel', 0)
+    # parte de atrás
+    B, bw = st[0][0], st[0][3]
+    for s in (-1, 1):
+        if pick: m.box((B + .06, s * (bw - .045), .92), (.16, .13, .3), 'rojo', .025, seg=2); m.box((B - .022, s * (bw - .045), .85), (.012, .09, .06), 'cartel', .003)
+        else: m.box((B + .05, s * (bw - .17), .77), (.15, .36, .13), 'rojo', .025, (0, 0, s * .1), 2); m.box((B - .024, s * (bw - .25), .75), (.012, .1, .05), 'cartel', .003)
+    if pick:
+        m.box((B - .004, 0, .93), (.014, 1.38, .36), paint, .006); m.box((B - .016, 0, 1.03), (.02, .22, .05), 'negro', .008); m.box((B - .04, 0, .56), (.17, bw * 2.05, .15), 'cromo', .04, seg=2); m.box((B - .13, 0, .56), (.008, .32, .12), 'cartel', 0)
+        for s in (-1, 1): m.box((-1.81, s * (W - .075), 1.182), (1.5, .1, .03), 'negro', .012)
+        # arco, portaescaleras, escalera y caja de herramientas del trabajo
+        for x in (-1.16, -2.36): [m.bar((x, s * .8, 1.16), (x, s * .74, 1.9), .05, .05, 'negro') for s in (-1, 1)]; m.bar((x, -.76, 1.9), (x, .76, 1.9), .05, .05, 'negro')
+        for y in (.32, .68): m.bar((-2.55, y, 1.955), (.75, y, 1.955), .03, .06, 'acero')
+        for i in range(11): m.cyl((-2.4 + i * .3, .32, 1.955), (-2.4 + i * .3, .68, 1.955), .014, 'acero', n=6)
+        m.box((-1.33, 0, .96), (.36, 1.4, .4), 'acero', .02); m.box((-1.33, 0, 1.175), (.4, 1.44, .035), 'acero', .01); m.box((.1, 0, zr + .062), (.2, .9, .07), 'naranja', .025, seg=2); m.box((.1, 0, zr + .03), (.24, .96, .03), 'negro', .01)
+        for s in (-1, 1): A = [(x, s * (side(.86) + .006), z) for x, z in ((-.7, .72), (.02, .72), (.02, .85), (-.7, .85))]; m.quad(*(A if s < 0 else (A[1], A[0], A[3], A[2])), 'logo', [(0, 0), (1, 0), (1, 1), (0, 1)])
+    else: m.box((B + .06, 0, .5), (.18, bw * 2.0, .16), paint, .05, seg=3); m.box((B - .008, 0, .78), (.012, .34, .12), 'cartel', 0); m.box((B - .01, 0, .87), (.02, .5, .02), 'cromo', .005)
+    m.box((0, 0, .36 if pick else .3), (3.9 if pick else 3.4, 1.2, .16), 'negro', .03); m.cyl((B + .03, .5, .33), (B + .4, .5, .33), .03, 'cromo', n=10); return m.done()
 
 def build():
-    crane_base(); crane_top(); hook(); bucket_truck(); car('pickup'); car('sedan', 'pintura', False)
+    crane_base(); crane_top(); hook(); bucket_truck(); car('pickup', 'blanco', True); car('sedan', 'carro', False); car_wheel()
