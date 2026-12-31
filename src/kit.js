@@ -93,14 +93,16 @@ export function makeWires(uniforms) {
     g.setIndex(idx);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: true,
-      vertexShader: `attribute vec3 aTan; attribute float aSide, aRun, aW; uniform vec2 uRes; uniform float uT, uMin; varying float vK, vA, vS, vH;
+      // el pulso se calcula en cada píxel: si se calcula por tramo, la cabeza salta de un punto del cable al siguiente y parece que perdiera cuadros
+      vertexShader: `attribute vec3 aTan; attribute float aSide, aRun, aW; uniform vec2 uRes; uniform float uT, uMin; varying float vR, vA, vS, vL;
         void main(){ vec4 p = projectionMatrix * modelViewMatrix * vec4( position, 1. ), q = projectionMatrix * modelViewMatrix * vec4( position + aTan * .2, 1. );
           float w = max( p.w, .05 ); vec2 d = ( q.xy / max( q.w, .05 ) - p.xy / w ) * uRes; d = length( d ) > 1e-5 ? normalize( d ) : vec2( 1., 0. );
-          float f = fract( aRun / 88. - uT * .5 ); vK = aW > 0. ? pow( smoothstep( .72, .985, f ), 2.2 ) * ( 1. - smoothstep( .985, 1., f ) ) : 0.; vH = smoothstep( .95, .985, f ) * step( 0., aW );
-          float px = abs( aW ) * uRes.y * projectionMatrix[1][1] / w; vA = clamp( px / uMin, .4, 1. ); px = max( px, uMin ) * ( 1. + vK * 1.1 );
+          vR = aRun / 88.; vL = step( 0., aW ); float px = abs( aW ) * uRes.y * projectionMatrix[1][1] / w; vA = clamp( px / uMin, .4, 1. ); px = max( px, uMin ) * mix( 1., 2.1, vL );
           p.xy += vec2( -d.y, d.x ) * aSide * px / uRes * w; vS = aSide; gl_Position = p; }`,
-      fragmentShader: `uniform vec3 uWire, uSky, uPulse; uniform float uPower; varying float vK, vA, vS, vH;
-        void main(){ vec3 c = mix( uWire, uSky, .35 * smoothstep( -.2, 1., -vS ) ); c = mix( c, uPulse * uPower * ( .35 + vH * 1.6 ) + vec3( vH * vK * uPower * .55 ), clamp( vK * 1.4, 0., 1. ) ); gl_FragColor = vec4( c, mix( vA, 1., vK ) ); }`,
+      fragmentShader: `uniform vec3 uWire, uSky, uPulse; uniform float uPower, uT; varying float vR, vA, vS, vL;
+        void main(){ float f = fract( vR - uT * .5 ), k = vL * pow( smoothstep( .72, .985, f ), 2.2 ) * ( 1. - smoothstep( .985, 1., f ) ), h = vL * smoothstep( .95, .985, f ) * ( 1. - smoothstep( .992, 1., f ) );
+          float wide = mix( 1., 2.1, vL ), s = vS * wide, edge = 1. + k * 1.1, aa = max( fwidth( s ), 1e-4 ), in1 = 1. - smoothstep( edge - aa * .5, edge + aa * .5, abs( s ) ); if( in1 < .01 ) discard;
+          vec3 c = mix( uWire, uSky, .35 * smoothstep( -.2, 1., -s ) ); c = mix( c, uPulse * uPower * ( .35 + h * 1.6 ) + vec3( h * k * max( uPower - 1.1, 0. ) * .6 ), clamp( k * 1.4, 0., 1. ) ); gl_FragColor = vec4( c, mix( vA, 1., k ) * in1 ); }`,
     }));
     m.frustumCulled = false; m.renderOrder = 2; parent.add(m); return m;
   };

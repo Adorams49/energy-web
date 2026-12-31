@@ -19,7 +19,7 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   box.addEventListener('close', () => root.classList.remove('lock'));
   box.addEventListener('click', async e => {
     const copy = e.target.closest('[data-copy]');
-    if (copy) { try { await navigator.clipboard.writeText(copy.dataset.copy); copy.textContent = 'Copiado'; } catch { getSelection().selectAllChildren($('.reach__v', box)); copy.textContent = 'Seleccionado: use Ctrl + C'; } }
+    if (copy) { try { await navigator.clipboard.writeText(copy.dataset.copy); copy.textContent = 'Copiado'; } catch { getSelection().selectAllChildren($('.reach__v', box)); copy.textContent = 'Seleccionado: usa Ctrl + C'; } }
     else if (e.target === box || e.target.closest('a, .reach__x')) box.close();
   });
   document.addEventListener('click', e => {

@@ -36,6 +36,7 @@ def version():
 
 
 V = version()
+OG = f'{DOMAIN}/assets/img/og.jpg?v={hashlib.sha1((ROOT / "assets/img/og.jpg").read_bytes()).hexdigest()[:8]}'      # al cambiar la imagen cambia la dirección: WhatsApp guarda la anterior
 
 
 # ---------------------------------------------------------------- fragmentos
@@ -62,7 +63,7 @@ def head(p, title, desc, path, extra=""):
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_HN">
   <meta property="og:url" content="{url}">
-  <meta property="og:image" content="{DOMAIN}/assets/img/og.jpg">
+  <meta property="og:image" content="{OG}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="{p}assets/img/favicon.svg">
   <link rel="icon" type="image/png" sizes="192x192" href="{p}assets/img/favicon.png">
@@ -179,7 +180,7 @@ def home():
     for k, v in fill.items():
         main = main.replace("{{" + k + "}}", v)
     org = ld({"@context": "https://schema.org", "@type": "LocalBusiness", "name": SITE["name"], "url": f"{DOMAIN}/", "logo": f"{DOMAIN}/assets/img/favicon.png",
-              "image": f"{DOMAIN}/assets/img/og.jpg", "slogan": SITE["slogan"], "description": SITE["description"], "telephone": SITE["phone_intl"], "email": SITE["email"],
+              "image": OG, "slogan": SITE["slogan"], "description": SITE["description"], "telephone": SITE["phone_intl"], "email": SITE["email"],
               "address": {"@type": "PostalAddress", "streetAddress": ", ".join(SITE["address"][:2]), "addressLocality": "San Pedro Sula", "addressCountry": "HN"},
               "areaServed": {"@type": "Country", "name": "Honduras"}, "sameAs": list(SITE["social"].values())})
     return page("", "home", head("", "Energy | Energía, telecomunicaciones y obra civil en Honduras", SITE["description"], "", '<link rel="modulepreload" href="assets/js/line.js">\n  ' + org), main)

@@ -22,7 +22,7 @@ export function makeMinis(line, still, idle) {
   /* `H`: metros a lo alto; `foot`: metros que se ven por debajo de la línea del suelo; `tilt`: cuánto se mira desde arriba */
   function stage(id, { H, foot = 1.2, tilt = .085, night = false }, build) {
     const canvas = document.getElementById(id); if (!canvas) return;
-    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 2, 1, 400), mat = bank(night ? 1 : 0), ticks = [], own = { uRes: val(new THREE.Vector2(1, 1)), uT: val(.35), uMin: val(1.3), uWire: val(new THREE.Color(night ? '#5d6f9e' : '#2a3350')), uSky: val(new THREE.Color('#8fa3b8')), uPulse: val(new THREE.Color('#2f7dff')), uPower: val(night ? 7 : 1.1) };
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, 2, 1, 400), mat = bank(night ? 1 : 0), ticks = [], own = { uRes: val(new THREE.Vector2(1, 1)), uT: val(.35), uMin: val(1.3), uWire: val(new THREE.Color(night ? '#85888d' : '#55585d')), uSky: val(new THREE.Color(night ? '#b4b6ba' : '#a3a6ab')), uPulse: val(new THREE.Color('#2f7dff')), uPower: val(night ? 7 : 1.1) };
     scene.environment = night ? NIGHT : envs[0][1]; scene.environmentIntensity = night ? 1.5 : .85;
     const sun = new THREE.DirectionalLight(night ? '#a9c0ff' : '#ffeacb', night ? 1.5 : 4.4); sun.position.set(night ? 22 : -24, 34, 26); sun.castShadow = true; sun.shadow.mapSize.set(tier.low ? 1024 : 2048, tier.low ? 512 : 1024); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(260, 34).rotateX(-PI / 2), new THREE.ShadowMaterial({ color: '#050e33', opacity: night ? .55 : .24 })); floor.receiveShadow = true; scene.add(floor);
@@ -55,10 +55,10 @@ export function makeMinis(line, still, idle) {
     const pool = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 u; void main(){ u = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }', fragmentShader: 'varying vec2 u; void main(){ float d = 1. - smoothstep( 0., 1., length( u ) ); gl_FragColor = vec4( vec3( 1., .72, .4 ), d * d * .55 ); }' });
     const lamp = (x, y, z, real) => { model('luminaria', { x, y, z }); if (!night) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(13, 8).rotateX(-PI / 2), pool); m.position.set(x, .02, z + 2); scene.add(m); if (real) { const l = new THREE.PointLight('#ffc182', 90, 17, 1.7); l.position.set(x, y - .3, z + 2.4); scene.add(l); } };
     /* calle: acera, bordillo, asfalto con su línea y la otra acera. La de adelante llega hasta el borde del lienzo, para que nada quede cortado */
-    const street = ({ walk = true, near = true } = {}) => {
+    const street = () => {
       const plain = (src, color) => new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, aoMap: src.aoMap, roughness: 1, color }), L = 130, slab = (z0, z1, y, m) => { const g = new THREE.PlaneGeometry(L * 2, z1 - z0).rotateX(-PI / 2).translate(0, y, (z0 + z1) / 2), a = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < a.count; i++) u.setXY(i, a.getX(i), a.getZ(i)); const o = new THREE.Mesh(g, m); o.receiveShadow = true; scene.add(o); };
       const pave = plain(WALK, night ? '#c2c6cf' : '#e6e3dc'), curb = (z, h = .2, w = .18) => { const o = new THREE.Mesh(new THREE.BoxGeometry(L * 2, h, w).translate(0, h / 2 - .04, z), mat('concreto')); o.receiveShadow = o.castShadow = true; scene.add(o); };
-      slab(3.1, 9.8, 0, plain(ROAD, night ? '#a4a9b4' : '#b9bcc0')); if (walk) { slab(-1.3, 3, .14, pave); curb(-1.35, .2, .1); } curb(3.05); if (near) { curb(9.85); slab(9.9, 30, .14, pave); }
+      slab(3.1, 9.8, 0, plain(ROAD, night ? '#a4a9b4' : '#b9bcc0')); slab(-1.3, 3, .14, pave); curb(-1.35, .2, .1); curb(3.05); curb(9.85); slab(9.9, 30, .14, pave);
       const paint = new THREE.MeshStandardMaterial({ color: '#e9e6da', roughness: .7, polygonOffset: true, polygonOffsetFactor: -3 }), n = 38, dash = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, .15).rotateX(-PI / 2), paint, n), m = new THREE.Matrix4(); for (let i = 0; i < n; i++) dash.setMatrixAt(i, m.makeTranslation((i - n / 2) * 6.8, .012, 6.45)); dash.receiveShadow = true; dash.frustumCulled = false; scene.add(dash);
     };
     const clock = { uT: val(0), uRes: own.uRes }; if (!still) ticks.push((_, t) => { clock.uT.value = t; }); s.clock = clock;
@@ -74,13 +74,14 @@ export function makeMinis(line, still, idle) {
     const S = c.steel(), half = y => lerp(1.15, .34, Math.pow(y / Ht, .85)), lv = [...Array(9)].map((_, i) => [Ht * i / 8, half(Ht * i / 8)]); S.lattice(V(x, 0, z), lv, .11, .05, band(Ht, 7), { plates: false }); S.rod(V(x, Ht, z), V(x, Ht + 1.4, z), .025); S.build(c.scene);
     for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3 + .5; c.model('antena', { x: x + Math.sin(a) * .85, y: Ht - .9, z: z + Math.cos(a) * .85, ry: a, s: .75 }); } [[6.4, .7, .8], [7.6, -.9, .62], [4.9, -.35, .7]].forEach(([y, a, s]) => c.model('parabola', { x: x + Math.sin(a) * (half(y) + .3), y, z: z + Math.cos(a) * (half(y) + .3), ry: a, s }));
     const red = new THREE.MeshStandardMaterial({ color: '#5a0806', emissive: '#ff2a12' }), b = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 8), red); b.position.set(x, Ht + .2, z); c.scene.add(b); c.tick((_, t) => { red.emissiveIntensity = .4 + 9 * Math.pow(.5 + .5 * Math.sin(t * 4.4), 2); });
-    if (!still) { makeWaves(c.scene, c.clock, { at: [x, Ht - .6, z + 1.4], size: 3.8, day: !c.s.night, power: 2.4 }); makeWaves(c.scene, c.clock, { at: [x, 5.6, z + 1.5], size: 2.7, day: !c.s.night, power: 1.8, speed: .8, rings: 2 }); }
+    if (!still) makeWaves(c.scene, c.clock, { at: [x, Ht - .7, z + 1.4], color: c.s.night ? '#a9b8de' : '#7084b8', alpha: c.s.night ? .42 : .6 });
   };
   /* camión canasta con el liniero arriba, junto al poste que está en x = 0 */
-  const crewAtPole = (c, x) => {
-    const g = new THREE.Group(); g.position.set(x, 0, 2.2); c.scene.add(g); c.model('poste_trafo', { y: .1, parent: g }); c.model('camion_canasta', { x: -4.6, z: 2.6, parent: g }); contact([at(-4.9, .012, 2.6, 0, 1.25)], g).frustumCulled = false;
-    const arm = c.model('canasta_brazo', { x: -5.7, y: 1.05, z: 2.6, ry: .42, parent: g }); c.person({ who: 'electricista', clip: 'trabaja', x: 4.8, y: 8.1, ry: PI / 2 - .1, t: 5, parent: arm }); if (!still) c.tick((_, t) => { arm.rotation.y = .42 + Math.sin(t * .35) * .05; }); [-10.4, -8.8, .4, 2].forEach((q, i) => c.model('cono', { x: q, z: 3.9 + (i % 3 ? .1 : -.6), parent: g }));
-    if (!still) makeSparks(g, c.clock, { at: [-.25, 10.75, .35], dir: [-.2, .5, .5], n: 120, speed: 4.4, life: 1.6, period: 2.6, burst: .6, chance: .8, floor: .05, width: c.s.night ? .03 : .05, px: c.s.night ? 1.1 : 1.7, flare: 1, day: !c.s.night, hot: c.s.night ? '#ff8a2c' : '#2f7dff', core: c.s.night ? '#dbe9ff' : '#0b46d8' });
+  const FIRE = night => ({ hot: '#ff6a00', core: night ? '#ffb938' : '#ffab00', day: !night });      // chispas incandescentes, iguales en toda la página
+  const crewAtPole = (c, x, { y = .1, z = 2.2, cones = [-10.4, -8.8, .4, 2] } = {}) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); c.scene.add(g); c.model('poste_trafo', { y, parent: g }); c.model('camion_canasta', { x: -4.6, z: 2.6, parent: g }); contact([at(-4.9, .012, 2.6, 0, 1.25)], g).frustumCulled = false;
+    const arm = c.model('canasta_brazo', { x: -5.7, y: 1.05, z: 2.6, ry: .42, parent: g }); c.person({ who: 'electricista', clip: 'trabaja', x: 4.8, y: 8.1, ry: PI / 2 - .1, t: 5, parent: arm }); if (!still) c.tick((_, t) => { arm.rotation.y = .42 + Math.sin(t * .35) * .05; }); cones.forEach((q, i) => c.model('cono', { x: q, z: 3.9 + (i % 3 ? .1 : -.6), parent: g }));
+    if (!still) makeSparks(g, c.clock, { at: [-.25, 10.75, .35], dir: [-.2, .5, .5], n: 150, speed: 4.6, life: 1.7, period: 2.5, burst: .65, chance: .82, floor: .05, width: .045, px: 1.5, power: 3.2, flare: 1, ...FIRE(c.s.night) });
   };
 
   const J = '#2b3a55', K = '#6b6048', GAFA = { obrero: '#8a5a3c', electricista: '#4a2c1e', ingeniera: '#b98262' }, ropa = (who, shirt, pants = J) => ({ who, y: .14, dress: { shirt, pants, skin: GAFA[who], hair: who === 'ingeniera' ? '#1d120c' : '' } });
@@ -95,10 +96,10 @@ export function makeMinis(line, still, idle) {
   }),
 
   /* 2. especialidades: torre con sus ondas, transformador con arcos y grúa, paradas sobre las fotos */
-  'mini-tres': id => stage(id, { H: 13.2, foot: 1.25 }, c => {
+  'mini-tres': id => stage(id, { H: 12.7, foot: 1.25 }, c => {
     mast(c, -9.6, -.6, 9.4); c.model('gabinete', { x: -7.5, z: .6 }); c.model('gabinete', { x: -6.4, z: .6 }); c.person({ who: 'electricista', clip: 'trabaja', x: -7, z: 1.75, ry: PI, t: 3 });
     const t = c.model('trafo', { x: 0, y: -.32, z: -1.6, ry: .28, s: .86 }), top3 = [-2.135, 0, 2.135].map(x => [x, 6.36, 1.1]); c.person({ who: 'ingeniera', clip: 'revisa', hold: 'tablilla', x: -2.2, z: 3.2, ry: .6, t: 2 }); c.person({ who: 'obrero', clip: 'senala', x: -.7, z: 3.3, ry: -1.2, t: 4 });
-    if (!still) { makeArcs(t, c.clock, [[top3[0], top3[1]], [top3[1], top3[2]]], { day: true, amp: .34, px: 2.1, on: .7, period: 1.5, color: '#1f6bff' }); top3.forEach((at, i) => makeSparks(t, c.clock, { at, dir: [0, 1, .3], n: 46, speed: 3.6, life: 1.1, period: 1.5 + i * .37, burst: .5, chance: .85, floor: .4, width: .055, px: 1.7, flare: .9, day: true, hot: '#2f7dff', core: '#0b46d8' })); }
+    if (!still) { makeArcs(t, c.clock, [[top3[0], top3[1]], [top3[1], top3[2]]], { day: true, amp: .34, px: 2, on: .6, period: 1.7, color: '#ff9500' }); top3.forEach((at, i) => makeSparks(t, c.clock, { at, dir: [0, 1, .3], n: 46, speed: 3.6, life: 1.1, period: 1.5 + i * .37, burst: .5, chance: .85, floor: .4, width: .055, px: 1.7, flare: .9, ...FIRE(false) })); }
     const k = .52, g = new THREE.Group(); g.position.set(10.2, 0, -1); g.scale.setScalar(k); c.scene.add(g); c.model('grua_base', { x: 1.55, parent: g }); contact([at(0, .02, 0, 0, 2)], g).frustumCulled = false; const top = c.model('grua_torre', { y: 1.5, ry: 2.5, parent: g }); if (!still) c.tick((_, t) => { top.rotation.y = 2.55 + Math.sin(t * .3) * .55; });
     c.model('tarima_bloque', { x: 7, z: 2.6 }); c.model('tarima_sacos', { x: 8.5, z: 2.7, ry: .1 }); c.person({ who: 'obrero', clip: 'habla', x: 10.4, z: 2.9, ry: 1, t: 6 }); c.person({ who: 'electricista', clip: 'escucha', x: 11.8, z: 2.7, ry: -1.3, t: 1 });
   }),
@@ -113,10 +114,10 @@ export function makeMinis(line, still, idle) {
     c.vehicle('pickup', { x: -16, z: 8.2, speed: 6 }); c.vehicle('sedan', { x: 24, z: 4.75, dir: -1, speed: 7, tint: '#3c5a86' }); c.person({ who: 'obrero', clip: 'senala', x: 13.6, y: .14, z: 1.4, ry: -.9, t: 2 }); c.person({ who: 'electricista', clip: 'mira', x: 15, y: .14, z: 1.1, ry: -.5, t: 5 }); c.model('carrete', { x: 17.2, y: .14, z: .8, ry: .4 }); c.model('materiales', { x: 18.8, y: .14, z: .6 });
   }),
 
-  /* 4. trabajo en campo: camión canasta sobre las fotos; abajo queda aire antes de la foto */
-  'mini-poste': id => stage(id, { H: 16.6, foot: 4.1, tilt: .185 }, c => {
-    c.street({ near: false }); crewAtPole(c, 3); const W = c.wires(); for (const e of [-1, 1]) for (const [y, z, w] of [[11.3, 3.3, .02], [11.3, 1.1, .02], [7.7, 2.2, .03]]) W.add(V(3.17, y, z), V(3.17 + e * 46, y, z), 1.6, w, 24); W.build(c.scene);
-    c.person({ who: 'ingeniera', clip: 'revisa', hold: 'tablilla', x: 7.4, y: .14, z: 1.7, ry: -1, t: 3 }); c.person({ who: 'obrero', clip: 'senala', x: 6, y: .14, z: 1.9, ry: -1.8, t: 9 }); c.model('carrete', { x: 9.2, y: .14, z: .8, ry: .5 }); c.walker({ who: 'obrero', x: -14, y: .14, z: .3 }); c.vehicle('sedan', { x: -14, z: 8.1, speed: 6, tint: '#dfe4ea' });
+  /* 4. trabajo en campo: la cuadrilla entre dos postes. Todo cabe dentro del cuadro: los cables terminan en los postes y nada queda cortado */
+  'mini-poste': id => stage(id, { H: 13.4, foot: 1.35 }, c => {
+    crewAtPole(c, 4.6, { y: 0, z: -.4, cones: [-9.6, .6] }); c.model('poste', { x: -11, z: -.4 }); const W = c.wires(); for (const [y, z, w] of [[11.2, .7, .02], [11.2, -.84, .02], [11.2, -1.52, .02], [7.6, -.4, .03]]) W.add(V(-10.83, y, z), V(4.77, y, z), .55, w, 40); W.build(c.scene);
+    c.person({ who: 'obrero', clip: 'senala', x: 7.2, z: 2.2, ry: -1.8, t: 9 }); c.person({ who: 'ingeniera', clip: 'revisa', hold: 'tablilla', x: 8.5, z: 2, ry: -1, t: 3 }); c.model('carrete', { x: 10.9, z: .8, ry: .5 }); c.model('tarima_cajas', { x: 9.6, z: -.6, ry: .1 }); c.person({ who: 'obrero', clip: 'habla', x: -9, z: 1.9, ry: 1.2, t: 4 }); c.person({ who: 'electricista', clip: 'escucha', x: -7.7, z: 1.9, ry: -1.3, t: 1 });
   }),
 
   /* 5. nosotros: el técnico en el medidor y el equipo conversando. El mástil va recortado para no dejar un hueco encima */
@@ -146,8 +147,9 @@ export function makeMinis(line, still, idle) {
       gl_FragColor = vec4( gl_FragColor.rgb * a, a ); }` }); screen.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), print)); screen.children[0].frustumCulled = false;
   const clear = new THREE.Color(), mouse = { x: 0, to: 0 }; if (!still && matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { mouse.to = e.clientX / innerWidth - .5; }, { passive: true });
 
+  let fine = 1;
   function measure(s) {
-    const r = s.canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, tier.low ? 2 : tier.lite ? 1.5 : 2), w = Math.round(r.width * k), h = Math.round(r.height * k); if (!w || !h) return false; if (w === s.w && h === s.h) return r;
+    const r = s.canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, tier.low ? 2 : tier.lite ? 1.5 : 2) * fine, w = Math.round(r.width * k), h = Math.round(r.height * k); if (!w || !h) return false; if (w === s.w && h === s.h) return r;
     s.w = s.canvas.width = w; s.h = s.canvas.height = h; s.dirty = true; s.own.uRes.value.set(w, h); s.own.uMin.value = 1.1 * k; const need = [Math.max(rt.width, w), Math.max(rt.height, h)]; if (need[0] !== rt.width || need[1] !== rt.height) rt.setSize(...need);
     // si el lienzo es angosto se aleja la cámara hasta que quepa lo principal
     const min = +s.canvas.dataset.span || 0; s.view = Math.max(s.H, min * h / w); s.half = s.view * w / h / 2; s.cam.aspect = w / h; s.pan = s.half < 22 ? +s.canvas.dataset.pan || 0 : 0; const q = s.sun.shadow.camera, e = Math.min(s.half + 5, 62); q.left = -e; q.right = e; q.top = 24; q.bottom = -16; q.near = 1; q.far = 110; q.updateProjectionMatrix(); return r;
@@ -182,10 +184,10 @@ export function makeMinis(line, still, idle) {
     }
   })();
 
-  /* todas las que se ven se dibujan en cada cuadro; si el equipo no alcanza, un cuadro sí y otro no */
-  let n = 0, owed = 0, heavy = 0, half = tier.low;
+  /* todas las que se ven se dibujan en cada cuadro. Si el equipo no alcanza baja primero la nitidez; dibujar un cuadro sí y otro no es el último recurso. Solo se mide cuando ya cargó todo */
+  let n = 0, owed = 0, heavy = 0, half = false, loaded = false; ready.then(() => setTimeout(() => { loaded = true; }, 1500), () => {});
   return { list, render, ready, draw(dt, busy) {
-    if (dt > .024 && dt < .2) heavy++; else heavy = Math.max(0, heavy - .5); if (heavy > 40) { half = true; heavy = 0; }
+    if (loaded && list.some(s => s.on)) { if (dt > .028 && dt < .2) heavy++; else heavy = Math.max(0, heavy - .4); if (heavy > 30) { heavy = 0; if (fine > .7) fine -= .15; else half = true; } }
     owed += dt; n++; if (half && n % 2) return; const step = Math.min(owed, .1); owed = 0; mouse.x = lerp(mouse.x, mouse.to, 1 - Math.exp(-step * 3)); renderer.info.reset();
     for (const s of list) { if (!s.on || (!step && !s.dirty)) continue; const r = measure(s); if (!r) continue; s.t += step; s.dirty = false; if (step) s.ticks.forEach(f => f(step, s.t)); render(s, r); }
   } };
