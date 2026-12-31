@@ -57,11 +57,12 @@
 
 <section class="say">
   <div class="wrap"><p id="say">Personal altamente capacitado y calificado, preparado para asistirle con soluciones inmediatas y oportunas, en el menor tiempo posible.</p></div>
+  <canvas class="mini mini--wide" id="mini-calle" data-span="30" data-pan="8" aria-hidden="true"></canvas>
 </section>
 
 <section class="areas" id="servicios">
   <div class="wrap">
-    <h2>Tres especialidades, un mismo equipo.</h2>
+    <div class="headed"><h2>Tres especialidades, un mismo equipo.</h2><canvas class="mini" id="mini-tres" data-span="29" aria-hidden="true"></canvas></div>
     <div class="areas__row" id="areas">
 {{areas}}
     </div>
@@ -80,12 +81,13 @@
     <ul id="hits"></ul>
     <button class="btn btn--line find__more" id="more" type="button" hidden>Ver todos</button>
   </div>
+  <canvas class="mini mini--wide" id="mini-linea" data-span="34" aria-hidden="true"></canvas>
   <script type="application/json" id="index">{{index}}</script>
 </section>
 
 <section class="work" id="trabajo">
   <div class="wrap">
-    <h2>Trabajo en campo.</h2>
+    <div class="headed"><h2>Trabajo en campo.</h2><canvas class="mini" id="mini-poste" data-span="22" aria-hidden="true"></canvas></div>
     <div class="view" id="view" role="group" aria-roledescription="galería" aria-label="Fotos de trabajos de Energy">
       <div class="view__stage" id="stage" tabindex="0" aria-label="Foto actual. Use las flechas del teclado para cambiar.">
 {{gallery}}
@@ -99,7 +101,7 @@
 
 <section class="about" id="nosotros">
   <div class="wrap">
-    <h2>Respuesta inmediata, servicio de primer nivel.</h2>
+    <div class="headed headed--line"><h2>Respuesta inmediata, servicio de primer nivel.</h2><canvas class="mini" id="mini-equipo" data-span="13" aria-hidden="true"></canvas></div>
     <div class="about__trio">
       <div><h3>Misión</h3><p>Ofrecer el máximo grado de satisfacción a nuestros clientes y colaboradores, con una respuesta inmediata a sus necesidades específicas que exceda sus expectativas. Lo hacemos con personal altamente calificado y servicios integrales, en un ambiente donde se fomenta la iniciativa y la superación permanente, en beneficio recíproco del crecimiento profesional y personal.</p></div>
       <div><h3>Visión</h3><p>Consolidarnos como una empresa nacional e internacional proveedora de servicios integrales en telecomunicaciones, energía, obras civiles y afines, con soluciones concretas a las necesidades de nuestros clientes y un equipo que trabaja bajo metas y objetivos definidos en función de su máximo beneficio.</p></div>
@@ -114,3 +116,4 @@
 </section>
 
 {{contact}}
+<div class="barrio"><canvas class="mini mini--wide" id="mini-barrio" data-span="30" aria-hidden="true"></canvas></div>

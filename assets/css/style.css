@@ -107,8 +107,16 @@ p { max-width: 36em; text-wrap: pretty; }
 .no-gl .trip__stops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 3rem; } .no-gl .stop { position: static; width: auto; transform: none; opacity: 1; visibility: visible; } .no-gl .stop:first-child { grid-column: 1 / -1; } .no-gl .stop h2 { font-size: 1.7rem; }
 html:not(.js) .trip { height: auto; }
 
+/* ---------- escenas en miniatura (src/minis.js) ---------- */
+.mini { display: block; pointer-events: none; opacity: 0; transition: opacity .8s; } .mini.is-live { opacity: 1; }
+.mini--wide { width: 100%; height: clamp(170px, 21vw, 340px); } .barrio { margin-top: -1px; background: var(--navy); }
+.headed { display: grid; grid-template-columns: 1fr 1.25fr; gap: 1rem clamp(1rem, 3vw, 3rem); align-items: end; } .headed .mini { width: 100%; height: clamp(210px, 23vw, 400px); } .headed h2 { padding-bottom: clamp(1.5rem, 3vw, 3rem); }
+.headed + :is(.areas__row, .view) { margin-top: 0; } .headed--line { border-bottom: 2px solid var(--navy); }
+@media (max-width: 900px) { .headed { grid-template-columns: 1fr; gap: 0; } .headed h2 { padding-bottom: .6rem; } .headed .mini { height: 48vw; } .mini--wide { height: 44vw; } }
+:is(.no-gl, .no-minis, html:not(.js)) :is(.mini, .barrio) { display: none; }
+
 /* ---------- frase ---------- */
-.say { background: var(--night); color: #fff; padding-block: clamp(5rem, 11vw, 11rem); }
+.say { background: var(--night); color: #fff; padding-block: clamp(5rem, 9vw, 9rem) 0; } .say .mini { margin-top: clamp(2rem, 5vw, 5rem); } :is(.no-gl, .no-minis, html:not(.js)) .say { padding-bottom: clamp(5rem, 11vw, 11rem); }
 .say p { max-width: none; font-size: clamp(1.9rem, 4.7vw, 5.4rem); font-weight: 550; font-stretch: 114%; line-height: 1.12; letter-spacing: -.022em; text-wrap: balance; } .say i { font-style: normal; opacity: calc(.38 + .62 * var(--o, 1)); }
 
 /* ---------- especialidades ---------- */
@@ -124,7 +132,7 @@ html:not(.js) .trip { height: auto; }
 
 /* ---------- buscador ---------- */
 .glow { position: relative; isolation: isolate; } .glow::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(260px circle at var(--x, 50%) var(--y, 50%), rgba(92, 117, 207, .28), transparent 100%); opacity: 0; transition: opacity .3s; } @media (hover: hover) { .glow:hover::before { opacity: 1; } }
-.find { background: var(--sky); padding-block: var(--gap); }
+.find { background: var(--sky); padding-block: var(--gap) 0; } .find .mini { margin-top: 1.5rem; } :is(.no-gl, .no-minis, html:not(.js)) .find { padding-bottom: var(--gap); }
 .find__top { display: grid; grid-template-columns: 1fr 1.15fr; gap: 1.5rem clamp(2rem, 5vw, 5rem); align-items: end; } .find__ask label { display: block; font-weight: 600; margin-bottom: .7rem; }
 .find input { width: 100%; height: 76px; padding: 0 1.5rem; border: 0; border-radius: 28px 0 0 0; background: #fff; font-size: clamp(1.2rem, 1.8vw, 1.6rem); font-weight: 500; box-shadow: inset 0 -4px 0 var(--navy); transition: box-shadow .2s; } .find input::placeholder { color: #5b6aa3; } .find input:focus { outline: 0; box-shadow: inset 0 -6px 0 var(--spark); }
 .find__brands { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1.4rem; margin-top: 1.6rem; } .find__brands button { min-height: 46px; font-weight: 600; font-size: 1.1em; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: .35em; transition: text-decoration-color .2s; } .find__brands [aria-pressed=true] { text-decoration-color: currentColor; }
@@ -157,7 +165,7 @@ summary::after { content: ""; flex: none; width: 18px; height: 18px; background:
 @media (max-width: 1150px) { .vals { grid-template-columns: repeat(3, 1fr); } } @media (max-width: 900px) { .about__trio { grid-template-columns: 1fr; } .vals, .goals ol { grid-template-columns: 1fr 1fr; } } @media (max-width: 600px) { .vals, .goals ol { grid-template-columns: 1fr; } .vals__t { min-height: 7rem; } }
 
 /* ---------- contacto y pie ---------- */
-.contact { background: var(--navy); color: #fff; padding-block: var(--gap); }
+.contact { background: var(--navy); color: #fff; padding-block: var(--gap); } .contact:has(+ .barrio) { padding-bottom: clamp(2rem, 4vw, 4rem); } :is(.no-gl, .no-minis, html:not(.js)) .contact { padding-bottom: var(--gap) !important; }
 .contact__in { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 5vw, 5rem); align-items: stretch; }
 .contact h2 { font-size: clamp(1.7rem, 2.8vw, 2.7rem); }
 .contact__tel { display: block; width: fit-content; margin: 1.6rem 0 .6rem -.04em; font-weight: 650; font-stretch: 100%; font-size: clamp(2.1rem, 4.3vw, 4.7rem); line-height: 1; letter-spacing: -.03em; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }

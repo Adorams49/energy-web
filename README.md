@@ -36,6 +36,7 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 | `src/main.js`, `STAY` y `GO` | Segundos de lectura en cada parada y de viaje entre paradas. |
 | `src/line.js` | El 3D: cámara (`SHOTS`), hora del día (`DAY`), luces y nivel de calidad según el equipo. |
 | `src/world.js`, `src/land.js`, `src/people.js`, `src/cars.js` | Qué hay en la escena y dónde: equipos, pueblo, paisaje, cuadrillas y vehículos. |
+| `src/minis.js` | Escenas en miniatura que salen al bajar (cuadrilla, torres, medidor, barrio). Usan los modelos del recorrido, sin descargar nada más. |
 | `src/town.js` | Alumbrado del pueblo y de la obra: faroles, porches y focos, y a qué hora enciende cada uno. |
 | `src/post.js`, `src/sky.js`, `src/materials.js`, `src/kit.js` | Rebote de luz, sombras de contacto, bloom, luz volumétrica, color, cielo, materiales PBR y piezas de acero. |
 | `assets/3d/` | Modelos (`kit.bin`), obreros (`obreros.bin`) y texturas: `tex/` para tarjeta dedicada, `m/` para gráfica integrada y celular. |

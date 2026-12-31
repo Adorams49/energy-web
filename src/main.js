@@ -62,15 +62,16 @@ if (trip) {
   const supported = (() => { try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; } })();
   if (!supported) flat();
   else {
-    let last = 0, tick = 0, clock = 0; ui(p());
+    let last = 0, tick = 0, clock = 0, minis = null; ui(p());
     const frame = ms => {
-      requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016), r = trip.getBoundingClientRect(); last = ms; nav.classList.toggle('is-over', r.bottom > 120); if (r.bottom <= 0) return;
+      requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016), r = trip.getBoundingClientRect(); last = ms; nav.classList.toggle('is-over', r.bottom > 120); minis?.draw(on ? dt : 0, r.bottom > 0); if (r.bottom <= 0) return;
       const run = on || still ? dt : 0; step(dt); clock += run; const q = p(); ui(q); line.draw(window.__shot ?? q, clock, run); if (!document.hidden) line.pace(dt); if (q > 3.4 && q < 4.6 && (tick += run) > 1.5) { tick = 0; line.read(); }
     };
     const bar = $('#load'); for (const f of ['kit.bin', 'obreros.bin']) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = 'assets/3d/' + f; document.head.append(l); }      // lo más pesado empieza a bajar junto con el programa
     import('./line.js').then(async m => {
       const l = await m.startLine($('#gl'), still, v => bar?.style.setProperty('--v', v * .8)); await l.prepare(); bar?.style.setProperty('--v', 1); line = l;
       pin.classList.add('is-live'); requestAnimationFrame(frame); window.__line = { line, state: () => ({ p: p(), on, i, t, going }), jump: v => { i = Math.min(N, Math.floor(v)); t = v - i; going = t > 0; if (!going) t = 0; } }; await line.finish();
+      minis = window.__minis = await m.makeMinis(line, still, () => new Promise(r => requestAnimationFrame(() => setTimeout(r)))).catch(e => { console.error(e); root.classList.add('no-minis'); return null; });      // la página después del recorrido
     })
       .catch(e => { console.error(e); flat(); });
   }

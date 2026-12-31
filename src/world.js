@@ -176,5 +176,5 @@ export async function buildWorld(assets, U, tier, rest) {
   C({ who: 'electricista', clip: 'senala', x: cx - 1.3, y: G + 1.42 + 6.45, z: cz + 1.1, ry: .5, t: 5 });
 
   const cars = (u, dt) => traffic(u, dt), wind = t => { hang.rotation.set(Math.sin(t * .62) * .012, Math.sin(t * .31) * .1, Math.sin(t * .5 + 1) * .012); };
-  return { root, read, crew, wind, zone, drive, cars, M, link: { from, to } };
+  return { root, P, read, crew, wind, zone, drive, cars, M, link: { from, to } };
 }

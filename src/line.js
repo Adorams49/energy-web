@@ -7,6 +7,7 @@ import { buildWorld } from './world.js';
 import { makeSky } from './sky.js';
 import { makePost } from './post.js';
 import { town, ON } from './town.js';
+export { makeMinis } from './minis.js';
 
 /* cámara por parada: posición, punto de mira y ángulo de visión */
 export const SHOTS = [
@@ -62,7 +63,7 @@ const mark = n => performance.mark('3d ' + n);      // etapas del arranque: se v
 export async function startLine(canvas, still, progress) {
   mark('inicio');   const phone = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, screen.width) < 760;
   // se pide la tarjeta dedicada y se mira cuál entregó el navegador de verdad: de eso depende la calidad
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }), gl = renderer.getContext(), gpu = gpuName(gl), kind = gpuKind(gpu); if (kind === 'cpu') { renderer.dispose(); renderer.forceContextLoss(); throw new Error('Sin aceleración gráfica: ' + gpu); }
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance', stencil: false }), gl = renderer.getContext(), gpu = gpuName(gl), kind = gpuKind(gpu); if (kind === 'cpu') { renderer.dispose(); renderer.forceContextLoss(); throw new Error('Sin aceleración gráfica: ' + gpu); }
   const tier = phone ? { low: true, lite: true, msaa: 4, dpr: 1.15, shadow: 1024, mirror: .3, plants: .45, grass: 9000 } : kind === 'dedicated' ? { low: false, lite: false, msaa: 4, dpr: 1.5, shadow: 3072, mirror: .5, plants: 1, grass: 80000 } : { low: false, lite: true, msaa: 2, dpr: 1, shadow: 1024, mirror: .35, plants: .8, grass: 26000 };
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; renderer.shadowMap.autoUpdate = false; const rest = () => globalThis.scheduler?.yield ? scheduler.yield() : new Promise(r => setTimeout(r));
   const assets = loadAll(renderer, tier, progress), val = v => ({ value: v });
@@ -165,5 +166,5 @@ export async function startLine(canvas, still, progress) {
   };
   /* si el equipo no alcanza, baja la resolución antes que la fluidez */
   let slow = 0, seen = 0; const pace = dt => { if (open <= N || seen < 150) { seen++; return; } if (dt > .036 && dt < .2) slow++; else slow = Math.max(0, slow - .5); if (slow < 50) return; slow = 0; if (dpr > .8) { dpr = Math.max(.75, dpr - .12); w = 0; } else if (!eco) { eco = true; cam.layers.disable(1); sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } };
-  return { draw, pace, read: world.read, tier, gpu, kind, prepare, finish, get open() { return open; }, SHOTS, renderer, scene, cam, U, world, DAY, info: () => renderer.info.render, size: () => [w, h, dpr, eco], setScale: v => { dpr = v; w = 0; eco = false; cam.layers.enable(1); } };
+  return { draw, pace, envs, read: world.read, tier, gpu, kind, prepare, finish, get open() { return open; }, SHOTS, renderer, scene, cam, U, world, DAY, info: () => renderer.info.render, size: () => [w, h, dpr, eco], setScale: v => { dpr = v; w = 0; eco = false; cam.layers.enable(1); } };
 }
