@@ -92,7 +92,7 @@ def nav(p, here=""):
 
 def ask(topic):
     """Mensaje empezado para el correo y WhatsApp. La persona lo completa y lo envía."""
-    return f"Hola, me gustaría solicitar información sobre {f'sus servicios de {topic}' if topic else 'sus servicios'}."
+    return f"Hola, Energy. Los encontré en su página web (energyhn.com) y me gustaría solicitar información sobre {f'sus servicios de {topic}' if topic else 'sus servicios'}."
 
 
 def mail(topic=""):
