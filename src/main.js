@@ -64,7 +64,7 @@ areas.forEach(a => ['pointerenter', 'focusin'].forEach(ev => a.addEventListener(
 /* ---------- frase que se enciende al bajar (idea de Text Reveal, de Magic UI) ---------- */
 const say = $('#say');
 if (say && !still) {
-  const words = say.textContent.trim().split(/\s+/); say.setAttribute('aria-label', words.join(' ')); say.innerHTML = words.map(w => `<i aria-hidden="true">${w}</i>`).join(' '); const it = $$('i', say);
+  const words = say.textContent.trim().split(/\s+/); say.innerHTML = words.map(w => `<i>${w}</i>`).join(' '); const it = $$('i', say);
   const lit = () => { const r = say.getBoundingClientRect(), t = clamp((innerHeight * .86 - r.top) / (innerHeight * .5 + r.height * .5), 0, 1) * (it.length + 1); it.forEach((w, i) => w.style.setProperty('--o', clamp(t - i, 0, 1).toFixed(2))); };
   addEventListener('scroll', lit, { passive: true }); addEventListener('resize', lit); lit();
 }

@@ -109,7 +109,7 @@ html:not(.js) .trip { height: auto; }
 
 /* ---------- frase ---------- */
 .say { background: var(--night); color: #fff; padding-block: clamp(5rem, 11vw, 11rem); }
-.say p { max-width: none; font-size: clamp(1.9rem, 4.7vw, 5.4rem); font-weight: 550; font-stretch: 114%; line-height: 1.12; letter-spacing: -.022em; text-wrap: balance; } .say i { font-style: normal; opacity: calc(.2 + .8 * var(--o, 1)); }
+.say p { max-width: none; font-size: clamp(1.9rem, 4.7vw, 5.4rem); font-weight: 550; font-stretch: 114%; line-height: 1.12; letter-spacing: -.022em; text-wrap: balance; } .say i { font-style: normal; opacity: calc(.38 + .62 * var(--o, 1)); }
 
 /* ---------- especialidades ---------- */
 .areas { padding-block: var(--gap); }
