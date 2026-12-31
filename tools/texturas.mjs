@@ -5,7 +5,7 @@ import { cpus } from 'node:os';
 import sharp from 'sharp';
 
 const SRC = process.argv[2], OUT = new URL('../assets/3d/', import.meta.url), jobs = [], skip = /^(zacate_a|monte_[an]|tierra_a|grava_a|palma.*|zacate(_n)?)\.webp$/;      // la página no las pide
-const KIND = { d: [[1024, 50], [512, 54]], n: [[768, 48], [512, 46]], a: [[512, 46], [256, 46]], ruido: [[512, 78], [512, 78]], planta: [[2048, 44], [1024, 48]], relieve: [[1024, 46], [512, 48]], nubes: [[4096, 52], [2048, 52]] };
+const KIND = { d: [[1024, 50], [512, 54]], n: [[768, 48], [512, 46]], a: [[512, 46], [256, 46]], ruido: [[512, 78], [512, 78]], planta: [[1024, 50], [768, 46]], relieve: [[512, 46], [384, 44]], nubes: [[4096, 52], [2048, 52]] };
 const add = (file, name, kind) => KIND[kind].forEach(([w, q], i) => jobs.push(async () => {
   const out = new URL((i ? 'm/' : 'tex/') + name + '.avif', OUT), im = sharp(file), m = await im.metadata(), gray = kind === 'nubes';
   if (m.width > w) im.resize(w, null, { kernel: 'lanczos3' }); if (gray) im.toColourspace('b-w');

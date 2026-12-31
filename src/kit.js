@@ -7,6 +7,8 @@ export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const G = .6;                                                    // nivel de las explanadas
+/** encendido de una lámpara según la hora: igual que en el material `luz` */
+export const lampOn = (x, lit) => { const a = .22 + .36 * (((x * .1373) % 1 + 1) % 1), k = (lit - a) / .06; return clamp(k) * (k < 1 ? ((k * 2.6) % 1 >= .3 ? 1 : 0) : 1); };
 export const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 /* ---------- relieve ---------- */

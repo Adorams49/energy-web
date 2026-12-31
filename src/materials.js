@@ -12,7 +12,7 @@ export async function loadAll(renderer, tier, progress = () => {}) {
   const tex = (key, srgb, wrap = true) => step(image(DIR + set + key + '.avif').then(b => { const t = new THREE.Texture(b); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; t.needsUpdate = true; T[key] = t; }));
   const jobs = []; for (const k of ['zacate', 'monte', 'tierra', 'grava', 'asfalto', 'concreto', 'repello', 'zinc', 'teja', 'bloque', 'madera', 'acera']) for (const s of ['d', 'n', 'a']) if (!(s === 'a' && ['zacate', 'monte', 'tierra', 'grava'].includes(k)) && !(s === 'n' && k === 'monte')) jobs.push(tex(k + '_' + s, s === 'd'));
   for (const k of ['pintura_a', 'pintura_n', 'acero_a', 'ruido']) jobs.push(tex(k, false)); jobs.push(tex('acero_d', true));
-  for (const k of ['jacaranda', 'arbol', 'arbusto']) jobs.push(tex('p_' + k, true, false), tex('p_' + k + '_n', false, false));
+  for (const k of ['jacaranda', 'arbol', 'arbusto', 'mango', 'laurel', 'guanacaste', 'ocote']) jobs.push(tex('p_' + k, true, false), tex('p_' + k + '_n', false, false)); jobs.push(tex('p_follaje', true, false), tex('corteza_d', true), tex('corteza_n', false));
   jobs.push(tex('nubes', false, false)); let kit, men; jobs.push(step(openKit(DIR + 'kit.bin').then(k => kit = k)), step(pull(DIR + 'obreros.bin').then(b => gl.parseAsync(b.buffer, '')).then(g => men = g)));
   await Promise.all(jobs); return { T, kit, men };
 }
@@ -27,6 +27,18 @@ export function makeMaterials(T, U) {
   const tex = (name, k, m, o = {}) => { const a = rep(T[k + '_a'], m); return std(name, { map: rep(T[k + '_d'], m), normalMap: rep(T[k + '_n'], m), roughnessMap: a, aoMap: a, roughness: 1, metalness: 0, ...o }); };
   const pa = rep(T.pintura_a, 1.6), pn = rep(T.pintura_n, .5), paint = (name, color, rough = .55, o = {}) => std(name, { color, roughness: rough * 1.7, roughnessMap: pa, normalMap: pn, normalScale: new THREE.Vector2(.12, .12), ...o });
   const plain = (name, color, roughness, metalness = 0, o = {}) => std(name, { color, roughness, metalness, ...o });
+  std('corteza', { map: T.corteza_d, normalMap: T.corteza_n, roughness: .95, color: '#d8c4b0' });
+  /* hojas de los árboles cercanos: racimos con luz de copa redonda, luz que atraviesa la hoja y brisa */
+  std('follaje', { map: T.p_follaje, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .72, envMapIntensity: .7, color: new THREE.Color(2.1, 2.2, 1.75) });
+  M.follaje.onBeforeCompile = s => { Object.assign(s.uniforms, { uT: U.t, uSunW: U.sunDir, uSunC: U.sunCol });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aWin; varying vec2 vC; varying vec3 vWn; uniform float uT; uniform vec3 uSunW;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vC = aWin; vWn = normal;
+      #ifdef USE_INSTANCING
+      vWn = normalize( mat3( instanceMatrix ) * normal ); { float a = uT * 1.5 + aWin.y * 6.28 + instanceMatrix[3].x; transformed += vec3( sin( a ), sin( a * 1.7 ) * .5, cos( a * .8 ) ) * .035 * uv.y / length( instanceMatrix[0].xyz ); }
+      #endif`).replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nworldPosition.xyz += uSunW * 2.2;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vC; varying vec3 vWn; uniform vec3 uSunW, uSunC;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix( vec3( .84, .95, .9 ), vec3( 1.18, 1.06, .82 ), vC.y );')
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float back = max( dot( -normalize( vWn ), uSunW ), 0. ); reflectedLight.directDiffuse *= .5 + .5 * vC.x; reflectedLight.directDiffuse += diffuseColor.rgb * uSunC * ( .4 + .6 * vC.x ) * ( .05 + .12 * back ); reflectedLight.indirectDiffuse *= .55 + .55 * vC.x; }'); };
   std('carro', { color: '#ffffff', roughness: .24, metalness: .15, envMapIntensity: 1.25 });
   std('acero', { color: '#c3c9cd', map: rep(T.acero_d, .34), roughnessMap: rep(T.acero_a, .34), roughness: 1, metalness: .78 });
   paint('pintura', '#9ea8ab', .52); paint('blanco', '#e4e7e8', .45); paint('amarillo', '#e09a10', .4); paint('azul', '#0b1e66', .4); paint('naranja', '#c8401a', .5); paint('cartel', '#e8ebee', .6);
@@ -35,6 +47,12 @@ export function makeMaterials(T, U) {
   tex('concreto', 'concreto', 2.6, { color: new THREE.Color(1.5, 1.47, 1.4) }); tex('bloque', 'bloque', 1.2, { color: '#cfcac0' }); tex('repello', 'repello', 2.4, { color: '#ffffff', normalScale: new THREE.Vector2(.8, .8) }); tex('teja', 'teja', 2.1); tex('madera', 'madera', 1.4, { color: '#e2c4a0' }); tex('zinc', 'zinc', 1.5, { metalness: .55, color: '#dfe5ea' });
   std('tierra', { map: rep(T.tierra_d, 2.4), normalMap: rep(T.tierra_n, 2.4), roughness: .96 }); std('aislador', { color: '#5f8f86', roughness: .08, metalness: .05, envMapIntensity: 1.6 });
   plain('luz', '#fff4dd', .4, 0, { emissive: '#ffd9a0', emissiveIntensity: 0 });
+  // lámparas y faroles: cada uno prende a su hora, con un parpadeo corto (la misma cuenta está en lampOn, de kit.js)
+  M.luz.onBeforeCompile = s => { s.uniforms.uLit = U.lit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vOn; uniform float uLit;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vOn = smoothstep( .3, .5, uLit );
+      #ifdef USE_INSTANCING
+      { float a = .22 + .36 * fract( instanceMatrix[3].x * .1373 ), k = ( uLit - a ) / .06; vOn = clamp( k, 0., 1. ) * ( k < 1. ? step( .3, fract( k * 2.6 ) ) : 1. ); }
+      #endif`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOn;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vOn;'); };
   M.cristal = new THREE.MeshPhysicalMaterial({ color: '#dfeaf5', roughness: .03, metalness: 0, transparent: true, opacity: .2, envMapIntensity: 2.4, clearcoat: 1, clearcoatRoughness: .03, depthWrite: false });
   // rótulo con el logo y malla ciclón dibujados en lienzo
   const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -44,18 +62,19 @@ export function makeMaterials(T, U) {
   const net = cv(256, 256, g => { g.strokeStyle = '#c9ced2'; g.lineWidth = 9; for (let i = -4; i < 8; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + 256, 256); g.moveTo(i * 64 + 256, 0); g.lineTo(i * 64, 256); g.stroke(); } }); net.wrapS = net.wrapT = THREE.RepeatWrapping; net.repeat.set(.5, .5);
     M.parabrisas = new THREE.MeshStandardMaterial({ color: '#0b1217', roughness: .05, metalness: 0, envMapIntensity: 1.7 });
   M.aviso = new THREE.MeshStandardMaterial({ roughness: .5, map: cv(768, 560, g => { g.fillStyle = '#f2b90c'; g.fillRect(0, 0, 768, 560); g.strokeStyle = '#14161a'; g.lineWidth = 16; g.strokeRect(20, 20, 728, 520); g.fillStyle = '#14161a'; g.beginPath(); g.moveTo(384, 60); g.lineTo(560, 340); g.lineTo(208, 340); g.closePath(); g.fill(); g.fillStyle = '#f2b90c'; g.beginPath(); g.moveTo(384, 104); g.lineTo(524, 320); g.lineTo(244, 320); g.closePath(); g.fill(); g.fillStyle = '#14161a'; g.beginPath(); g.moveTo(400, 150); g.lineTo(344, 236); g.lineTo(380, 236); g.lineTo(362, 306); g.lineTo(424, 214); g.lineTo(388, 214); g.closePath(); g.fill(); g.textAlign = 'center'; g.font = '700 74px Saira, sans-serif'; g.fillText('PELIGRO', 384, 430); g.font = '600 42px Saira, sans-serif'; g.fillText('RIESGO ELÉCTRICO', 384, 492); }) });
+  M.rotulo = new THREE.MeshStandardMaterial({ roughness: .5, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, map: cv(768, 100, g => { g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = '700 74px Saira, sans-serif'; g.fillText('PULPERÍA', 384, 78); }) });
   M.placa = new THREE.MeshStandardMaterial({ roughness: .4, metalness: .3, map: cv(512, 300, g => { g.fillStyle = '#d6dade'; g.fillRect(0, 0, 512, 300); g.strokeStyle = '#0b1e66'; g.lineWidth = 8; g.strokeRect(12, 12, 488, 276); g.fillStyle = '#0b1e66'; g.font = '700 44px Saira, sans-serif'; g.fillText('SERVICIO 240 V', 36, 78); g.font = '500 34px Saira, sans-serif'; g.fillText('Monofásico, 3 hilos', 36, 132); g.fillText('200 A, NEMA 3R', 36, 180); g.fillText('N.º 2564-9918', 36, 236); }) });
   M.malla = new THREE.MeshStandardMaterial({ map: net, transparent: true, side: THREE.DoubleSide, roughness: .5, metalness: .6, depthWrite: false });
   // vidrio de ventana: refleja el cielo de día y se enciende por dentro al caer la noche
   M.ventana = new THREE.MeshStandardMaterial({ color: '#0a1016', roughness: .07, metalness: 0, envMapIntensity: 1.5 });
   M.ventana.onBeforeCompile = s => {
-    s.uniforms.uLit = U.lit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aWin; varying vec4 vWin; varying vec2 vU;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uLit = U.lit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aWin; varying vec2 vWin; varying vec2 vU;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vU = uv; vWin = aWin;
       #ifdef USE_INSTANCING
       { float h = fract( sin( dot( instanceMatrix[3].xz, vec2( 12.7, 41.3 ) ) ) * 4375.5 ); vWin.x = fract( aWin.x + h ); vWin.y = fract( aWin.y + h * 1.7 ); }
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit; varying vec4 vWin; varying vec2 vU;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float on = smoothstep( vWin.x * .8 + .12, vWin.x * .8 + .2, uLit ) * step( vWin.x, .5 ), gap = .12 + vWin.y * .5, x = abs( vU.x - .5 ) * 2.; float fold = .72 + .28 * sin( vU.x * 74. + vWin.y * 9. ), cur = smoothstep( gap, gap + .04, x );
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit; varying vec2 vWin; varying vec2 vU;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float at = .16 + vWin.x * 1.05, on = smoothstep( at, at + .035, uLit ) * step( vWin.x, .66 ), gap = .12 + vWin.y * .5, x = abs( vU.x - .5 ) * 2.; float fold = .72 + .28 * sin( vU.x * 74. + vWin.y * 9. ), cur = smoothstep( gap, gap + .04, x );
         vec3 warm = mix( vec3( 1., .47, .14 ), vec3( 1., .66, .32 ), vWin.y ); warm = mix( warm, vec3( .62, .78, 1. ), step( .9, vWin.y ) ); float lamp = .45 + .9 * exp( -length( vec2( ( vU.x - .5 ) * 1.4, vU.y - .92 ) ) * 2.6 ); vec3 room = warm * lamp * ( .5 + .5 * step( .34, vU.y + .1 * sin( vU.x * 9. + vWin.y * 20. ) ) );
         totalEmissiveRadiance += mix( room * 1.5, warm * fold * lamp * .95, cur ) * on * 1.05; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .42, .4, .36 ) * fold, cur * .30 ); }`);
   };

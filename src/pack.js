@@ -19,6 +19,7 @@ export async function openKit(url) {
   for (const name in K) {
     const { s, o, e, p } = K[name], S = s * 65535, matrix = new THREE.Matrix4().makeScale(S, S, S).setPosition(...o); P[name] = p.map(q => {
       const n = q.n, V = verts(Uint16Array, q.v, n, 8), g = new THREE.BufferGeometry(); let uv;
+      if (q.c) { const w = new Uint8Array(n * 2); for (let i = 0; i < n; i++) { w[i * 2] = V[i * 4 + 3] & 255; w[i * 2 + 1] = V[i * 4 + 3] >> 8; } g.setAttribute('aWin', new THREE.BufferAttribute(w, 2, true)); }      // cuándo se enciende cada ventana, o cuánta luz llega a cada racimo
       if (q.u) uv = verts(Float32Array, q.u, n, 8);
       else { uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = V[i * 4] * s + o[0], y = V[i * 4 + 1] * s + o[1], z = V[i * 4 + 2] * s + o[2], k = V[i * 4 + 3]; uv[i * 2] = k ? x : -z; uv[i * 2 + 1] = k === 2 ? 1 + z : 1 - y; } }      // proyección de caja, en metros
       g.setAttribute('position', new THREE.BufferAttribute(V, 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(verts(Int8Array, q.k, n, 4), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));

@@ -6,7 +6,7 @@ Es un sitio estático (HTML, CSS y JavaScript) con una escena en 3D hecha con [t
 
 ## Qué tiene la página
 
-- **Recorrido por la línea eléctrica:** una escena 3D realista que se reproduce sola (dura cerca de minuto y medio y se repite), con botón de pausa y accesos a cada parada, de la subestación de 138 kV al medidor de 240 V, la obra civil y la torre de telecomunicaciones. Empieza de día y termina de noche.
+- **Recorrido por la línea eléctrica:** una escena 3D realista que se reproduce sola (dura unos 45 segundos y enlaza el final con el inicio: sube al cielo, amanece y baja en la subestación), con botón de pausa y accesos a cada parada, de la subestación de 138 kV al medidor de 240 V, la obra civil y la torre de telecomunicaciones. Empieza de día y termina de noche.
 - **Especialidades**, cada una con su página en `servicios/`.
 - **Buscador** de equipos, marcas y trabajos.
 - **Fotos de campo, nosotros, valores y contacto.**
@@ -56,7 +56,9 @@ Doble clic en **`preview.bat`**: abre `http://localhost:8090`. Necesita [Python]
 - **Agua y calle:** reflejo plano (*planar reflections*): la escena se dibuja otra vez desde debajo de la superficie. En el río incluye orillas y bosque.
 - **Nubes:** se calculan una vez con luz volumétrica en `tools/nubes.html` y se guardan como imagen.
 - **Texturas:** AVIF en dos tamaños, con `node tools/texturas.mjs <originales>`.
-- **Plantas:** modelos fotorrealistas convertidos en láminas con relieve desde cuatro ángulos (`trees.py`), para dibujar miles.
+- **Árboles:** cerca de la cámara son mallas 3D; lejos, láminas con relieve desde cuatro ángulos (`trees.py`), para dibujar miles. Mango, laurel, guanacaste y ocote se generan en `especies.py`.
+- **Vecinos:** usan los mismos cuerpos de los obreros, sin casco y con otra ropa (`wear`, en `src/people.js`).
+- **Sombras:** la rejilla tiene tamaño fijo (`lens2`, en `src/line.js`). Si cambia de tamaño al avanzar, las sombras parpadean.
 - **Tarjeta gráfica:** la página pide la tarjeta dedicada y ajusta la calidad a la que el navegador le entrega. En Windows, Chrome ignora esa petición y decide el sistema: para usar la dedicada hay que ir a **Configuración → Sistema → Pantalla → Gráficos**, elegir Chrome, marcar **Alto rendimiento** y reiniciarlo. Sin aceleración gráfica se muestra la versión en texto, sin descargar el 3D.
 - **Calidad:** hay tres niveles (tarjeta dedicada, gráfica integrada y celular). Si el equipo no alcanza, baja la resolución y luego apaga reflejos y zacate.
 - **Portada fija:** `assets/img/portada.webp` y `portada-v.webp` se ven mientras carga el 3D. Si cambia la primera toma, hay que capturarlas de nuevo.

@@ -12,6 +12,16 @@ export const contact = (list, parent) => {
   const s = new THREE.InstancedMesh(g, m, list.length); list.forEach((q, i) => s.setMatrixAt(i, q)); s.renderOrder = 1; s.userData.noMirror = true; s.computeBoundingSphere(); parent.add(s); return s;
 };
 
+/** un carro que pasa por la calle con las luces encendidas; solo circula mientras la cámara está sobre la acera */
+export function makeTraffic(P, M, root, view, { x0, x1, y, z, speed, paint }) {
+  const K = KIND.sedan, car = new THREE.Group(), spot = [V(0, 0, 0)], dir = Math.sign(x1 - x0), spins = []; let x = x0; car.rotation.y = dir > 0 ? 0 : Math.PI; const mine = M.carro.clone(); mine.color.set(paint);
+  const part = (name, parent) => detail(P[name].map(q => { const m = new THREE.Mesh(q.geometry, q.material === 'carro' ? mine : q.material === 'luz' ? new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#ffe6b8', emissiveIntensity: 7 }) : q.material === 'rojo' ? new THREE.MeshStandardMaterial({ color: '#7a0808', emissive: '#ff1a10', emissiveIntensity: 1.6 }) : M[q.material] || M.acero); m.matrixAutoUpdate = false; m.matrix.copy(q.matrix); m.castShadow = true; m.receiveShadow = true; parent.add(m); return [m, q.levels]; }), spot, 2.6, P[name].errors, view);
+  part('sedan', car); for (const a of [K.fx, K.rx]) for (const s of [-1, 1]) { const g = new THREE.Group(), n = new THREE.Group(); g.position.set(a, R * K.k, s * K.w); g.rotation.y = s > 0 ? 0 : Math.PI; g.scale.setScalar(K.k); g.add(n); part('rueda', n); car.add(g); spins.push([n, s]); }
+  contact([at(0, .012, 0, 0, .86)], car).frustumCulled = false;
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(13, 5.4).rotateX(-Math.PI / 2).translate(8.6, .03, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }', fragmentShader: 'varying vec2 u; void main(){ float w = mix( .16, .46, u.x ), a = 0.; for( int i = 0; i < 2; i ++ ){ float c = .5 + ( i == 0 ? -.13 : .13 ); a += smoothstep( w, 0., abs( u.y - c ) ); } a *= smoothstep( 0., .12, u.x ) * pow( 1. - u.x, 1.6 ); gl_FragColor = vec4( vec3( 1., .82, .56 ) * a * .5, 1. ); }' })); beam.userData.noMirror = true; car.add(beam); root.add(car);
+  return (u, dt) => { car.visible = u > 2.95 && u < 4.3; if (!car.visible) { x = x0; return; } x += dir * speed * dt; if ((x1 - x) * dir < 0) x = x0; car.position.set(x, y, z); spot[0].set(x, y + .7, z); for (const [n, s] of spins) n.rotation.z = -(x - x0) * dir / (R * K.k) * s; };
+}
+
 /** estacionado sobre piso plano */
 export const park = (put, under) => (kind, x, y, z, ry = 0, tint) => {
   under.push(at(x, y + .012, z, ry, kind === 'sedan' ? .86 : 1));

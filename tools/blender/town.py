@@ -111,4 +111,21 @@ def block(name, w, d, floors, glass=False):
     m.on(w * .26, d * .2, H, 3, 3.2, 2.5, 'repello', .02); m.on(w * .26, d * .2, H + 2.5, 3.4, 3.6, .16, 'blanco', .02); [tank(m, -w * .3 + i * 1.3, d * .22, H + .55) for i in range(3)]; [(m.on(-w * .2 + i * 1.5, -d * .2, H + .1, 1.1, .8, .8, 'blanco', .03), m.cyl((-w * .2 + i * 1.5, -d * .2, H + .9), (-w * .2 + i * 1.5, -d * .2, H + .93), .32, 'negro', n=18)) for i in range(3)]
     m.cyl((w * .26, d * .2, H + 2.6), (w * .26, d * .2, H + 5.4), .025, 'acero', n=6); return m.done()
 
-def build(): house_a(); house_b(); house_c(); house_d(); block('edificio_a', 15, 11, 3); block('edificio_b', 17, 12, 4, True)
+def store():
+    """pulpería: caseta de esquina con ventanilla, estantes, toldo y rótulo"""
+    m = Model('pulperia'); w, d, h = 4.2, 3.0, 2.7; m.on(0, 0, -.1, w + .3, d + .3, .2, 'concreto', .02); m.on(0, d / 2 - .07, .1, w, .14, h, 'repello', .01); f = -d / 2 + .07
+    for s in (-1, 1): m.on(s * (w / 2 - .07), 0, .1, .14, d, h, 'repello', .01); m.on(s * (w / 2 - .35), f, .1, .7, .14, h, 'repello', .01)
+    m.on(0, f, .1, w, .14, .95, 'repello', .01); m.on(0, f, 2.35, w, .14, .45, 'repello', .01); m.box((0, f - .16, 1.09), (w - 1.2, .5, .06), 'madera', .012); slab(m, (-w / 2 - .5, -d / 2 - 1.5, 2.62), (w / 2 + .5, -d / 2 - 1.5, 2.62), (w / 2 + .5, d / 2 + .3, 3.15), (-w / 2 - .5, d / 2 + .3, 3.15), .05, 'zinc', w + 1, d + 1.9)
+    for s in (-1, 1): m.cyl((s * (w / 2 + .3), -d / 2 - 1.35, 0), (s * (w / 2 + .3), -d / 2 - 1.35, 2.66), .035, 'acero', n=10)
+    q = f - .075; m.box((0, q, 2.6), (2.9, .03, .42), 'azul', .006); m.quad((-1.4, q - .017, 2.42), (1.4, q - .017, 2.42), (1.4, q - .017, 2.78), (-1.4, q - .017, 2.78), 'rotulo', [(0, 0), (1, 0), (1, 1), (0, 1)])
+    for k in range(4):                                              # estantes con mercadería
+        z = .75 + k * .45; m.box((0, d / 2 - .32, z), (w - .5, .36, .03), 'madera', .004)
+        x = -w / 2 + .4
+        while x < w / 2 - .4:
+            t = R.uniform(.07, .16); H = R.uniform(.12, .32); c = R.choice(('rojo', 'amarillo', 'azul', 'cartel', 'naranja', 'blanco'))
+            (m.cyl((x, d / 2 - .36, z + .015), (x, d / 2 - .36, z + .015 + H), t * .45, c, n=10) if R.random() > .5 else m.box((x, d / 2 - .36, z + .015 + H / 2), (t * .9, .18, H), c, .006)); x += t + .03
+    m.box((-1.1, f - .16, 1.24), (.3, .24, .24), 'cristal', .01); m.box((0, 0, 2.62), (1.1, .1, .07), 'luz', .01); m.box((-1.75, -d / 2 - .35, .45), (.55, .5, .9), 'rojo', .03, seg=2); m.box((-1.75, -d / 2 - .605, .5), (.4, .01, .3), 'cartel', 0)
+    m.on(1.7, -d / 2 - .75, .42, 1.5, .34, .05, 'madera', .01); [m.on(1.7 + s * .6, -d / 2 - .75, 0, .07, .3, .42, 'madera', .006) for s in (-1, 1)]; return m.done()
+
+def build():
+    store(); house_a(); house_b(); house_c(); house_d(); block('edificio_a', 15, 11, 3); block('edificio_b', 17, 12, 4, True)

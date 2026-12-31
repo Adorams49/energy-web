@@ -16,7 +16,7 @@ export function makePost(renderer, tier) {
   const light = pass({ ...shared, uRes: val(new THREE.Vector2()), uP: val(new THREE.Vector2()), uT: val(0), uAO: val(1), tShadow: val(null), uSM: val(new THREE.Matrix4()), uHas: val(0), uSunDir: val(new THREE.Vector3(0, 1, 0)), uSunCol: val(new THREE.Color()), uVol: val(.5), uFar: val(120), uLamp: val([...Array(LAMPS)].map(() => new THREE.Vector4())), uLampC: val([...Array(LAMPS)].map(() => new THREE.Vector3())) },
     `precision highp sampler2DShadow; varying vec2 vUv; ${DEPTH} uniform mat4 uVI, uSM; uniform vec2 uRes, uP; uniform float uT, uAO, uVol, uFar, uHas; uniform sampler2DShadow tShadow; uniform vec3 uSunDir, uSunCol; uniform vec4 uLamp[ ${LAMPS} ]; uniform vec3 uLampC[ ${LAMPS} ];
     void main(){
-      vec3 p = viewAt( vUv ); float n = ign( gl_FragCoord.xy + fract( uT * 7. ) * 13. ), z = -p.z; float ao = 1.;
+      vec3 p = viewAt( vUv ); float n = ign( gl_FragCoord.xy ), z = -p.z; float ao = 1.;
       if( z < 380. ){ vec3 N = normalize( cross( dFdx( p ), dFdy( p ) ) ); float R = mix( .55, 2.6, smoothstep( 4., 90., z ) ), occ = 0.; vec2 s = R * uP / z * .5; s = min( s, vec2( .12 ) );
         for( int i = 0; i < ${tier.lite ? 6 : 11}; i ++ ){ float f = ( float( i ) + .5 ) / ${tier.lite ? '6.' : '11.'}, a = ( float( i ) + n ) * 2.399963; vec3 q = viewAt( vUv + vec2( cos( a ), sin( a ) ) * sqrt( f ) * s ) - p; float l = length( q ); occ += max( 0., dot( N, q ) / max( l, 1e-3 ) - .09 ) * smoothstep( R * 1.7, R * .4, l ); }
         ao = 1. - clamp( occ / ${tier.lite ? '6.' : '11.'} * 2.1, 0., 1. ) * uAO * ( 1. - smoothstep( 220., 380., z ) ); }
